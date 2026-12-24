@@ -1,5 +1,5 @@
 # LEDBonsai — Documentation
-**Version 1.38**
+**Version 1.39**
 
 LEDBonsai is a single-file, self-contained HTML application that generates procedural bonsai trees rendered as glowing LED dot-matrix displays. Trees are deterministic — any tree can be exactly reproduced from its seed and settings. No server, no dependencies, no installation required.
 
@@ -27,6 +27,7 @@ Open `ledbonsai.html` in any modern web browser. A tree generates automatically 
 | **Seed** | Any integer | Random | Determines the random sequence for the tree. The same seed always produces the same tree given identical settings. Leave blank to use a random seed each time. |
 | **Tree Type** | — | Classic | Growth algorithm (see [Tree Types](#tree-types)). |
 | **Color Palette** | — | Autumn | Visual color scheme for branches and foliage (see [Palettes](#color-palettes)). |
+| **Leaf Shading** | — | Scattered | How the palette's leaf colors are placed on the tree (see [Leaf Shading](#leaf-shading)). |
 | **Layers** | 3 – 15 | 10 | Number of branching iterations. Higher values produce larger, denser trees. See [Memory Safety](#memory-safety) for the limit on extreme settings. |
 | **Branch Length** | 5 – 30 | 18 | Starting length of the trunk and primary branches in grid cells. |
 | **Branch Angle** | 15° – 75° | 40° | Mean angle of branch divergence from the parent. Higher values produce wider, more spreading trees. |
@@ -98,7 +99,7 @@ Tree types are implemented as subclasses of a common `Tree` base class. Each typ
 
 ## Color Palettes
 
-All 18 palettes are included in the **🎰 Randomize All** rotation.
+All 26 palettes are included in the **🎰 Randomize All** rotation.
 
 | Palette | Character |
 |---|---|
@@ -106,20 +107,41 @@ All 18 palettes are included in the **🎰 Randomize All** rotation.
 | **Autumn Maple** | Rich copper bark with flaking texture; vivid red, orange, and gold leaves |
 | **Birch** | Pale white bark with dark horizontal marks; fresh green foliage |
 | **Bioluminescent** | Near-black trunk, deep teal to electric cyan leaves; glows intensely |
+| **Aurora** | Cool blue-gray trunk; foliage shifting from green through cyan and blue to violet and magenta |
 | **Cherry Blossom** | Warm brown bark; pink-to-white blossoms in dense clusters |
-| **Dusk** | Amber trunk; foliage sweeping from deep violet through coral to golden orange |
-| **Ember** | Near-black trunk; leaves progressing from smoldering dark red through orange to bright yellow tips |
+| **Deep-Sea Coral** | Dusty rose trunk; pink and orange coral over teal and deep blue |
+| **Dusk** | Amber trunk; foliage in deep violet, coral and golden orange |
+| **Ember** | Near-black trunk; leaves in smoldering dark red, orange and bright yellow |
+| **Flowering Plum** | Near-black bark; deep burgundy to magenta foliage with pale blossoms |
 | **Fog** | Fully desaturated cool grays; minimal and contemplative |
+| **Ginkgo** | Furrowed gray bark; golden yellow fans with a hint of green |
+| **Handheld Green** | Four olive greens, after early handheld game screens |
 | **Jacaranda** | Mid-brown bark; lavender to violet foliage with green accents |
 | **Juniper** | Rough furrowed bark; deep forest green foliage with blue-gray berries |
 | **Midnight** | Deep navy-indigo trunk; foliage spanning dark teal through blue to icy near-white tips |
 | **Sakura Night** | Dark bark; saturated hot-pink blossoms |
 | **Spring** | Warm tan bark; fresh lime-green to yellow-white new growth with white blossoms |
+| **Sumi Ink** | Ink-wash grays with rare vermilion seal marks |
+| **Synthwave** | Purple trunk; violet, hot pink and sunset orange with cyan sparks |
+| **Ukiyo-e** | Tan bark; Prussian blue to parchment foliage, after woodblock prints |
 | **Weeping Willow** | Golden-tan bark; soft yellow-green foliage with catkins |
 | **Winter (Bare)** | Dark bark, no foliage; heavy snow accumulation on branches |
 | **Winter Spruce** | Dark bark; deep green needles tipped with snow-white highlights and cones |
 | **Wisteria** | Warm brown bark; mixed green foliage and cascading lavender-purple blossoms |
 | **Monochrome** | Single-color mode. Eight presets: Phosphor Green, Amber, Ice Blue, Cyan, Hot Pink, Red, White, Violet. Pick any custom color with the color picker. |
+
+### Leaf Shading
+
+Leaf Shading controls where a palette's leaf colors go. It works with every palette and never changes the tree's shape, only its foliage colors.
+
+| Mode | Look |
+|---|---|
+| **Scattered** (default) | Every leaf LED takes a random palette color |
+| **Gradient** | Colors run from the bottom of the canopy to the top |
+| **Clustered** | Each foliage mass takes its own color |
+| **Lit from above** | Foliage masses are bright on top and shadowed underneath |
+
+**🎰 Randomize All** and seed discovery pick a mode at random. Links and pins made before v1.39 open as Scattered.
 
 ---
 
@@ -140,6 +162,7 @@ Click the 📋 button to copy the URL to the clipboard.
 | `angle` | Branch angle |
 | `leaf` | Leaf length |
 | `palette` | Palette key (e.g. `dusk`, `ember`) |
+| `shade` | Leaf shading (`scatter`, `gradient`, `cluster`, `lit`) |
 | `mono` | Monochrome hex color (URL-encoded) |
 | `potcolor` | Pot color key |
 | `potsize` | Pot size |
@@ -317,6 +340,7 @@ chromium --kiosk "http://your-host/ledbonsai.html?lite=1"
 
 | Version | Changes |
 |---|---|
+| **1.39** | Added Leaf Shading (gradient, clustered, lit from above; `shade` parameter) and eight palettes: Aurora, Deep-Sea Coral, Flowering Plum, Ginkgo, Handheld Green, Sumi Ink, Synthwave, Ukiyo-e |
 | **1.38** | Fixed the layer limit cutting animated Classic and Cascade trees to 9 layers, and share links from Instant mode opening as a different tree; dense trees now grow in the same time as medium ones; palettes and tree types each defined in one place |
 | **1.37** | Lite mode: a tap now blanks the screen immediately and shows the next tree when ready |
 | **1.36** | Lite mode: tap/click anywhere to advance to the next tree; hide the mouse cursor |

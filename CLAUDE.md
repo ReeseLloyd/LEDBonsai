@@ -59,6 +59,8 @@ There are no versioned files (e.g. `ledbonsai-v1_22.html`). Git history is the v
 ### Palette System
 - Palettes are defined as entries in `COLOR_PALETTES`. `PALETTE_LIST` (picker, randomize rotation, pin labels) derives from it.
 - Each palette defines bark colors, leaf colors, fruit/blossom colors, and optionally a `bare` flag (no foliage).
+- `ramp` (optional) gives bottom-to-top color stops for leaf shading; otherwise leaf colors are used darkest to lightest.
+- Leaf shading (`buildLeafShader`) recolors foliage by position after a silent first pass. It must never consume seeded RNG calls, so tree shape is identical in every mode.
 - The Monochrome palette is a special case with a color picker and presets.
 
 ### Seeded Randomness
@@ -69,7 +71,7 @@ There are no versioned files (e.g. `ledbonsai-v1_22.html`). Git history is the v
 ### URL Parameter System
 - After generation, all current settings are encoded as URL query parameters for sharing.
 - **Every new user-facing setting must also be added as a URL parameter** so shared links remain complete.
-- Existing parameters: `seed`, `type`, `layers`, `len`, `angle`, `leaf`, `palette`, `mono`, `potcolor`, `potsize`, `glow`, `fruit`, `unlit`, `canbg`, `screensaver`, `ssinterval`, `focus`, `discover`, `discoverbatch`, `hidectrl`, `lite`, `liteanim`.
+- Existing parameters: `seed`, `type`, `layers`, `len`, `angle`, `leaf`, `palette`, `shade`, `mono`, `potcolor`, `potsize`, `glow`, `fruit`, `unlit`, `canbg`, `screensaver`, `ssinterval`, `focus`, `discover`, `discoverbatch`, `hidectrl`, `lite`, `liteanim`.
 
 ### Lite Mode (`?lite=1`)
 - A canvas-only renderer for low-power displays (Pi Zero 2 W, 720×720). Same file, same tree classes, same seeds — only rendering and scheduling differ.

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LEDBonsai v1.38</title>
+    <title>LEDBonsai v1.39</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiBmaWxsPSIjMTExMTE0Ii8+PHJlY3QgeD0iMTAiIHk9IjI2IiB3aWR0aD0iMTIiIGhlaWdodD0iMiIgcng9IjEiIGZpbGw9IiMzYTNhNGUiLz48cmVjdCB4PSIxMSIgeT0iMjgiIHdpZHRoPSIxMCIgaGVpZ2h0PSIzIiByeD0iMSIgZmlsbD0iIzJlMmUzZSIvPjxyZWN0IHg9IjE1IiB5PSIxOCIgd2lkdGg9IjIiIGhlaWdodD0iOSIgcng9IjEiIGZpbGw9IiMzZDFlMDgiLz48bGluZSB4MT0iMTUuNSIgeTE9IjIzIiB4Mj0iNyIgeTI9IjE2IiBzdHJva2U9IiMzZDFlMDgiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48bGluZSB4MT0iMTYuNSIgeTE9IjIyIiB4Mj0iMjUiIHkyPSIxNSIgc3Ryb2tlPSIjM2QxZTA4IiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGNpcmNsZSBjeD0iNiIgY3k9IjEzIiByPSI1LjUiIGZpbGw9IiNjYzIyMDAiLz48Y2lyY2xlIGN4PSIyNSIgY3k9IjEyIiByPSI1IiBmaWxsPSIjZGQ1NTAwIi8+PGNpcmNsZSBjeD0iMTUiIGN5PSI4IiByPSI2LjUiIGZpbGw9IiNmZmFhMDAiLz48L3N2Zz4=">
     <style>
         * {
@@ -1270,6 +1270,13 @@
                 </div>
             </div>
 
+            <div class="control-group">
+                <label for="leaf-shade">Leaf Shading</label>
+                <select id="leaf-shade">
+                    <!-- options are built from SHADE_MODES -->
+                </select>
+            </div>
+
             <hr class="separator">
             <div class="section-title">Structure</div>
 
@@ -1443,7 +1450,7 @@
                 Inspired by <a href="https://github.com/Ben-Edwards44/PyBonsai" target="_blank" rel="noopener">PyBonsai</a>
                 &amp; <a href="https://github.com/mhzawadi/homebrew-cbonsai" target="_blank" rel="noopener">cbonsai</a>
             </div>
-            <div class="credit" style="margin-top:0.35rem;font-size:0.7rem;color:#333;">v1.38</div>
+            <div class="credit" style="margin-top:0.35rem;font-size:0.7rem;color:#333;">v1.39</div>
         </aside>
 
         <main class="display-area bg-black">
@@ -1536,7 +1543,7 @@
                 </ul>
 
                 <h3>Shaping the tree</h3>
-                <p>Choose a <strong>Tree Type</strong> (Classic, the Fibonacci variants, or Cascade) and a <strong>Palette</strong>. The Structure sliders set size and form — Layers, Branch Length, Branch Angle, and Leaf Length — and the Pot and LED Effects sections adjust the planter and glow.</p>
+                <p>Choose a <strong>Tree Type</strong> (Classic, the Fibonacci variants, or Cascade) and a <strong>Palette</strong>. <strong>Leaf Shading</strong> decides how its colors are placed: scattered, as a gradient, per foliage mass, or lit from above. The Structure sliders set size and form — Layers, Branch Length, Branch Angle, and Leaf Length — and the Pot and LED Effects sections adjust the planter and glow.</p>
 
                 <h3>Focus mode &amp; ambient display</h3>
                 <p>The <strong>⊡</strong> button (top-right) hides all controls and fills the screen — ideal as an ambient display or a Raspberry Pi kiosk. In focus mode you also get pause (⏸), pin (☆), skip (⏭), and fullscreen (⛶); these fade out after a few seconds of no mouse movement. Turn on <strong>Auto-advance</strong> to cycle through new trees on a timer.</p>
@@ -1638,7 +1645,7 @@
 
         // ============================================
         // Grid - Infinite LED Buffer
-        // Stores cells as: { color, glowKey, isUnlit }
+        // Stores cells as: { color, glowKey, isUnlit, isLeaf } (isLeaf: foliage, not fruit)
         // All chars are always LED_DOT; glowKey drives the CSS shadow
         // ============================================
         class Grid {
@@ -1652,6 +1659,9 @@
                 // the app uses it to light one DOM cell instead of re-rendering
                 // the whole grid each tick. Null in instant / pre-pass grids.
                 this.renderHook = null;
+                // Optional (x, y, color) => color applied to foliage cells, set by
+                // leaf shading. Null leaves the drawn colors alone ("scattered").
+                this.shader = null;
             }
 
             clear() {
@@ -1666,14 +1676,15 @@
                 return `${x},${y}`;
             }
 
-            setChar(x, y, color, glowKey = 'leaf_medium', isUnlit = false) {
+            setChar(x, y, color, glowKey = 'leaf_medium', isUnlit = false, isLeaf = false) {
                 const sx = Math.round(x);
                 const sy = Math.round(y);
+                if (isLeaf && this.shader) color = this.shader(sx, sy, color);
                 this.minX = Math.min(this.minX, sx);
                 this.maxX = Math.max(this.maxX, sx);
                 this.minY = Math.min(this.minY, sy);
                 this.maxY = Math.max(this.maxY, sy);
-                const cell = { color, glowKey, isUnlit };
+                const cell = { color, glowKey, isUnlit, isLeaf };
                 this.cells.set(this.getKey(sx, sy), cell);
                 if (this.renderHook) this.renderHook(sx, sy, cell);
                 return { screenX: sx, screenY: sy };
@@ -1890,6 +1901,8 @@
         // barkStyle values: 'marks' (birch), 'lenticels' (cherry/sakura),
         //                   'furrows' (juniper), 'flake' (maple)
         // fruit.style values: 'berry','blossom','cone','catkin','snow'
+        // ramp (optional): bottom-to-top [r, g, b] stops for leaf shading; without
+        //                  it the leaf colors are used, darkest to lightest
         // bare: true = no foliage rendered (Winter Bare)
         // ============================================
         const COLOR_PALETTES = {
@@ -1912,6 +1925,7 @@
             },
             cherry: {
                 name: 'Cherry Blossom',
+                ramp: [[75, 150, 65], [195, 95, 115], [237, 120, 140], [255, 195, 208], [255, 243, 247]],
                 swatches: ['rgb(110,70,60)', 'rgb(195,95,115)', 'rgb(237,120,140)','rgb(255,255,245)'],
                 branch: { r: [90, 130], g: [60, 80], b: [50, 70] },
                 barkStyle: 'lenticels',
@@ -2040,6 +2054,7 @@
             },
             jacaranda: {
                 name: 'Jacaranda',
+                ramp: [[90, 140, 80], [140, 105, 180], [180, 145, 220], [205, 170, 238]],
                 swatches: ['rgb(117,100,95)', 'rgb(160,125,200)','rgb(180,145,220)','rgb(90,140,80)'],
                 branch: { r: [100, 135], g: [85, 115], b: [80, 110] },
                 leaves: [
@@ -2062,6 +2077,7 @@
             },
             wisteria: {
                 name: 'Wisteria',
+                ramp: [[172, 142, 205], [205, 178, 240], [150, 160, 165], [95, 155, 85]],
                 swatches: ['rgb(127,110,100)','rgb(95,152,82)', 'rgb(180,162,222)','rgb(200,182,237)'],
                 branch: { r: [110, 145], g: [95, 125], b: [85, 115] },
                 leaves: [
@@ -2253,6 +2269,165 @@
                     ],
                     chance: 0.03
                 }
+            },
+            ginkgo: {
+                name: 'Ginkgo',
+                ramp: [[150, 175, 60], [205, 185, 45], [245, 200, 40], [255, 230, 95]],
+                branch: { r: [125, 155], g: [112, 140], b: [92, 118] },
+                barkStyle: 'furrows',
+                barkMarks: { r: [80, 100], g: [70, 90], b: [58, 76] },
+                leaves: [
+                    { r: [215, 240], g: [160, 185], b: [15, 45] },
+                    { r: [235, 255], g: [190, 215], b: [25, 60] },
+                    { r: [250, 255], g: [215, 238], b: [60, 105] },
+                    { r: [175, 205], g: [185, 210], b: [50, 80] }
+                ],
+                base: 'rgb(120, 105, 85)',
+                fruit: {
+                    style: 'berry',
+                    colors: [
+                        { r: [225, 250], g: [150, 180], b: [70, 105] }
+                    ],
+                    chance: 0.03
+                }
+            },
+            plum: {
+                name: 'Flowering Plum',
+                branch: { r: [72, 98], g: [48, 66], b: [48, 64] },
+                barkStyle: 'lenticels',
+                barkMarks: { r: [115, 145], g: [85, 108], b: [85, 108] },
+                leaves: [
+                    { r: [120, 155], g: [20, 45], b: [60, 90] },
+                    { r: [160, 195], g: [35, 65], b: [85, 120] },
+                    { r: [200, 230], g: [60, 95], b: [115, 150] },
+                    { r: [95, 125], g: [25, 45], b: [45, 70] }
+                ],
+                base: 'rgb(85, 58, 56)',
+                fruit: {
+                    style: 'blossom',
+                    colors: [
+                        { r: [255, 255], g: [195, 225], b: [215, 235] },
+                        { r: [250, 255], g: [235, 250], b: [240, 252] }
+                    ],
+                    chance: 0.16
+                }
+            },
+            aurora: {
+                name: 'Aurora',
+                ramp: [[40, 235, 150], [50, 210, 205], [95, 140, 235], [160, 100, 235], [225, 100, 210]],
+                branch: { r: [52, 74], g: [62, 84], b: [88, 116] },
+                leaves: [
+                    { r: [20, 55], g: [215, 250], b: [130, 170] },
+                    { r: [30, 70], g: [190, 230], b: [185, 220] },
+                    { r: [70, 115], g: [120, 165], b: [215, 250] },
+                    { r: [140, 180], g: [80, 125], b: [215, 250] },
+                    { r: [205, 240], g: [80, 125], b: [195, 230] }
+                ],
+                base: 'rgb(45, 58, 85)',
+                fruit: {
+                    style: 'berry',
+                    colors: [
+                        { r: [225, 250], g: [245, 255], b: [240, 255] }
+                    ],
+                    chance: 0.04
+                }
+            },
+            coral: {
+                name: 'Deep-Sea Coral',
+                ramp: [[25, 95, 150], [30, 180, 200], [240, 90, 135], [255, 125, 105], [255, 200, 165]],
+                branch: { r: [150, 185], g: [95, 122], b: [105, 132] },
+                barkStyle: 'flake',
+                barkMarks: { r: [195, 225], g: [140, 170], b: [145, 172] },
+                leaves: [
+                    { r: [240, 255], g: [95, 130], b: [85, 115] },
+                    { r: [250, 255], g: [130, 165], b: [115, 145] },
+                    { r: [235, 255], g: [70, 100], b: [120, 155] },
+                    { r: [20, 60], g: [165, 205], b: [190, 220] },
+                    { r: [255, 255], g: [180, 210], b: [150, 180] }
+                ],
+                base: 'rgb(70, 92, 110)',
+                fruit: {
+                    style: 'berry',
+                    colors: [
+                        { r: [120, 165], g: [240, 255], b: [235, 255] },
+                        { r: [255, 255], g: [225, 245], b: [150, 185] }
+                    ],
+                    chance: 0.06
+                }
+            },
+            sumi: {
+                name: 'Sumi Ink',
+                branch: { r: [118, 142], g: [116, 140], b: [112, 136] },
+                leaves: [
+                    { r: [88, 110], g: [88, 110], b: [90, 112] },
+                    { r: [125, 150], g: [125, 150], b: [126, 151] },
+                    { r: [172, 200], g: [172, 200], b: [170, 198] },
+                    { r: [225, 250], g: [224, 248], b: [218, 242] }
+                ],
+                base: 'rgb(95, 94, 92)',
+                fruit: {
+                    style: 'berry',
+                    colors: [
+                        { r: [215, 245], g: [35, 60], b: [30, 50] }
+                    ],
+                    chance: 0.025
+                }
+            },
+            ukiyoe: {
+                name: 'Ukiyo-e',
+                branch: { r: [140, 168], g: [108, 132], b: [82, 104] },
+                barkStyle: 'flake',
+                barkMarks: { r: [185, 212], g: [150, 178], b: [118, 142] },
+                leaves: [
+                    { r: [22, 45], g: [58, 85], b: [125, 160] },
+                    { r: [42, 72], g: [98, 128], b: [165, 200] },
+                    { r: [98, 135], g: [155, 185], b: [205, 232] },
+                    { r: [225, 248], g: [215, 236], b: [190, 214] }
+                ],
+                base: 'rgb(120, 95, 75)',
+                fruit: {
+                    style: 'berry',
+                    colors: [
+                        { r: [215, 240], g: [85, 115], b: [60, 85] }
+                    ],
+                    chance: 0.05
+                }
+            },
+            synthwave: {
+                name: 'Synthwave',
+                branch: { r: [68, 92], g: [40, 60], b: [108, 140] },
+                leaves: [
+                    { r: [75, 115], g: [30, 60], b: [170, 210] },
+                    { r: [160, 200], g: [30, 65], b: [205, 240] },
+                    { r: [250, 255], g: [35, 80], b: [165, 205] },
+                    { r: [255, 255], g: [105, 145], b: [95, 130] },
+                    { r: [255, 255], g: [195, 225], b: [60, 100] }
+                ],
+                base: 'rgb(62, 38, 105)',
+                fruit: {
+                    style: 'berry',
+                    colors: [
+                        { r: [30, 80], g: [235, 255], b: [245, 255] }
+                    ],
+                    chance: 0.06
+                }
+            },
+            handheld: {
+                name: 'Handheld Green',
+                branch: { r: [48, 48], g: [98, 98], b: [48, 48] },
+                leaves: [
+                    { r: [139, 139], g: [172, 172], b: [15, 15] },
+                    { r: [155, 155], g: [188, 188], b: [15, 15] },
+                    { r: [88, 88], g: [130, 130], b: [32, 32] }
+                ],
+                base: 'rgb(48, 98, 48)',
+                fruit: {
+                    style: 'berry',
+                    colors: [
+                        { r: [202, 202], g: [220, 220], b: [159, 159] }
+                    ],
+                    chance: 0.04
+                }
             }
         };
 
@@ -2272,11 +2447,144 @@
             return PALETTE_LIST.find(p => p.key === key) || { key, name: key, swatches: [] };
         }
 
+        // The palette object a tree draws with.
+        function resolvePalette(options) {
+            return options.palette === 'monochrome'
+                ? buildMonoPalette(options.monoColor || '#39ff14')
+                : (COLOR_PALETTES[options.palette] || COLOR_PALETTES.autumn);
+        }
+
         // Picker dots for a palette: bark plus three leaf colors spread over its range.
         function deriveSwatches(p) {
             const mid = c => `rgb(${['r', 'g', 'b'].map(k => Math.round((c[k][0] + c[k][1]) / 2)).join(',')})`;
             const n = p.leaves.length;
             return [mid(p.branch), ...(n ? [0, 0.5, 1].map(t => mid(p.leaves[Math.round(t * (n - 1))])) : [])];
+        }
+
+        // ============================================
+        // Leaf Shading
+        // Generation gives every foliage LED a random palette color ("scattered").
+        // The other modes recolor foliage by position instead. They run after the tree
+        // is known (from a silent first pass) and never touch the seeded RNG, so the
+        // tree's shape is identical in every mode.
+        // ============================================
+        const SHADE_MODES = [
+            { id: 'scatter',  name: 'Scattered' },
+            { id: 'gradient', name: 'Gradient (by height)' },
+            { id: 'cluster',  name: 'Clustered (by foliage mass)' },
+            { id: 'lit',      name: 'Lit from above' },
+        ];
+
+        // Bottom-to-top color stops for a palette.
+        function paletteRamp(palette) {
+            if (palette.ramp) return palette.ramp;
+            const lum = c => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
+            const stops = palette.leaves
+                .map(c => [c.r, c.g, c.b].map(range => (range[0] + range[1]) / 2))
+                .sort((a, b) => lum(a) - lum(b));
+            return stops.length === 1 ? [0.6, 1, 1.4].map(f => stops[0].map(v => v * f)) : stops;
+        }
+
+        function sampleRamp(ramp, t) {
+            const f = Math.max(0, Math.min(1, t)) * (ramp.length - 1);
+            const i = Math.min(ramp.length - 2, Math.floor(f));
+            return ramp[i].map((v, k) => v + (ramp[i + 1][k] - v) * (f - i));
+        }
+
+        // Stable 0–1 noise per cell, for grain that doesn't consume seeded RNG calls.
+        function cellNoise(x, y) {
+            let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263);
+            h = Math.imul(h ^ (h >>> 13), 1274126177);
+            return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+        }
+
+        // Group foliage into a handful of masses: k-means seeded by farthest points,
+        // with vertical distance weighted up because foliage pads are wider than tall.
+        function findFoliageMasses(leaves) {
+            const dist = (m, x, y) => (m.x - x) ** 2 + 2 * (m.y - y) ** 2;
+            const k = Math.max(3, Math.min(12, Math.round(leaves.length / 160)));
+            const masses = [{ x: leaves[0][0], y: leaves[0][1] }];
+            const nearest = leaves.map(() => Infinity);
+            while (masses.length < k) {
+                const last = masses[masses.length - 1];
+                let far = 0;
+                leaves.forEach(([x, y], i) => {
+                    nearest[i] = Math.min(nearest[i], dist(last, x, y));
+                    if (nearest[i] > nearest[far]) far = i;
+                });
+                masses.push({ x: leaves[far][0], y: leaves[far][1] });
+            }
+            const find = (x, y) => {
+                let best = 0;
+                for (let i = 1; i < masses.length; i++) {
+                    if (dist(masses[i], x, y) < dist(masses[best], x, y)) best = i;
+                }
+                return best;
+            };
+            for (let pass = 0; pass < 5; pass++) {
+                const sums = masses.map(() => ({ n: 0, x: 0, y: 0, yy: 0 }));
+                for (const [x, y] of leaves) {
+                    const m = sums[find(x, y)];
+                    m.n++; m.x += x; m.y += y; m.yy += y * y;
+                }
+                sums.forEach((m, i) => {
+                    if (!m.n) return;
+                    const cy = m.y / m.n;
+                    masses[i] = { x: m.x / m.n, y: cy, spread: Math.max(1.5, Math.sqrt(m.yy / m.n - cy * cy)) };
+                });
+            }
+            return { masses, find };
+        }
+
+        // Build the (x, y, color) => color function for a mode, or null when the
+        // drawn colors should stand (scattered, or a palette with no foliage).
+        // `grid` is a finished pass of the same tree.
+        function buildLeafShader(mode, palette, grid) {
+            if (!['gradient', 'cluster', 'lit'].includes(mode) || !palette.leaves.length) return null;
+            const leaves = [];
+            for (const [key, cell] of grid.cells) {
+                if (cell.isLeaf) leaves.push(key.split(',').map(Number));
+            }
+            if (!leaves.length) return null;
+
+            const ramp = paletteRamp(palette);
+            const css  = (c, f) => `rgb(${c.map(v => Math.max(0, Math.min(255, Math.round(v * f)))).join(', ')})`;
+
+            if (mode === 'gradient') {
+                // Trim stray leaves at the extremes so the full ramp lands on the canopy
+                const ys = leaves.map(l => l[1]).sort((a, b) => a - b);
+                const lo = ys[Math.floor(ys.length * 0.02)];
+                const hi = Math.max(lo + 1, ys[Math.floor(ys.length * 0.98)]);
+                return (x, y) => {
+                    const n = cellNoise(x, y) - 0.5;
+                    return css(sampleRamp(ramp, (y - lo) / (hi - lo) + n * 0.2), 1 + n * 0.16);
+                };
+            }
+
+            const { masses, find } = findFoliageMasses(leaves);
+            // Fray the borders between masses, which are otherwise straight lines
+            const massAt = (x, y) => find(x + (cellNoise(x + 911, y) - 0.5) * 7,
+                                          y + (cellNoise(x, y + 733) - 0.5) * 5);
+            // 0 at the underside of a mass, 1 at its top
+            const height = (m, y) => Math.max(0, Math.min(1, 0.5 + (y - m.y) / (3.4 * m.spread || 1)));
+
+            if (mode === 'cluster') {
+                return (x, y) => {
+                    const i = massAt(x, y), m = masses[i], n = cellNoise(x, y) - 0.5;
+                    // Golden-ratio steps keep successive masses far apart on the ramp
+                    const t = (0.15 + i * 0.618034) % 1;
+                    return css(sampleRamp(ramp, t + n * 0.1), 0.6 + 0.5 * height(m, y) + n * 0.12);
+                };
+            }
+
+            // lit: keep each LED's own color, calmed toward the average, and shade it
+            const mean = [0, 1, 2].map(k => ramp.reduce((sum, c) => sum + c[k], 0) / ramp.length);
+            return (x, y, color) => {
+                const { r, g, b } = parseRgb(color);
+                const h = height(masses[massAt(x, y)], y);
+                return css([r, g, b].map((v, k) => v * 0.6 + mean[k] * 0.4),
+                           0.28 + 0.92 * h + (cellNoise(x, y) - 0.5) * 0.12);
+            };
         }
 
         // ============================================
@@ -2383,9 +2691,7 @@
                 this.rng = rng;
                 this.animQueue = animQueue;
 
-                this.palette = options.palette === 'monochrome'
-                    ? buildMonoPalette(options.monoColor || '#39ff14')
-                    : (COLOR_PALETTES[options.palette] || COLOR_PALETTES.autumn);
+                this.palette = resolvePalette(options);
 
                 if (options.potColor && options.potColor !== 'random') {
                     this.potColor = Tree.POT_COLORS[options.potColor];
@@ -2692,10 +2998,10 @@
                         const py = Math.round(pos.y);
 
                         if (this.options.instant) {
-                            this.grid.setChar(px, py, color, glowKey, false);
+                            this.grid.setChar(px, py, color, glowKey, false, !isFruit);
                         } else {
                             this.animQueue.add(() => {
-                                this.grid.setChar(px, py, color, glowKey, false);
+                                this.grid.setChar(px, py, color, glowKey, false, !isFruit);
                             });
                         }
 
@@ -3272,10 +3578,10 @@
                         const rx = Math.round(px);
                         const ry = Math.round(py);
                         if (this.options.instant) {
-                            this.grid.setChar(rx, ry, color, glowKey, false);
+                            this.grid.setChar(rx, ry, color, glowKey, false, !isFruit);
                         } else {
                             const _rx = rx, _ry = ry, _color = color, _glowKey = glowKey;
-                            this.animQueue.add(() => { this.grid.setChar(_rx, _ry, _color, _glowKey, false); });
+                            this.animQueue.add(() => { this.grid.setChar(_rx, _ry, _color, _glowKey, false, !isFruit); });
                         }
 
                         // Apply gravity toward cluster center, weighted by depth
@@ -3318,6 +3624,16 @@
 
         function treeTypeFor(id) {
             return TREE_REGISTRY.find(t => t.id === id) || TREE_REGISTRY[0];
+        }
+
+        // Draw the tree described by `options` into `grid`. In instant mode it is complete
+        // on return; otherwise the draws are queued on `queue`.
+        function plantTree(options, grid, queue = new AnimationQueue()) {
+            const { cls } = treeTypeFor(options.treeType);
+            let rootY = Tree.BOX_HEIGHT + 4 + cls.rootYOffset(options);
+            if (rootY % 2 !== 0) rootY++;
+            new cls(grid, 0, rootY, options, new SeededRandom(options.seed), queue).draw();
+            return grid;
         }
 
         // ============================================
@@ -3417,6 +3733,7 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
         const DEFAULTS = {
             treeType:  '0',        // Classic
             palette:   'autumn',
+            shade:     'scatter',
             monoColor: '#39ff14',
             layers:    10,
             startLen:  18,
@@ -3484,6 +3801,7 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                 if (this.lite) this.initLite();
 
                 this.buildTreeTypePicker();
+                this.buildShadePicker();
                 this.buildPalettePicker();
                 this.bindControls();
                 this.bindEvents();
@@ -3499,6 +3817,12 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                 const select = document.getElementById('tree-type');
                 TREE_REGISTRY.filter(t => !t.disabled).forEach(t => select.add(new Option(t.name, t.id)));
                 select.value = DEFAULTS.treeType;
+            }
+
+            buildShadePicker() {
+                const select = document.getElementById('leaf-shade');
+                SHADE_MODES.forEach(m => select.add(new Option(m.name, m.id)));
+                select.value = DEFAULTS.shade;
             }
 
             // ── Palette Picker ──────────────────────────────────────────────
@@ -3723,6 +4047,7 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                     'angle':    'angle',
                     'leaf':     'leaf-len',
                     'palette':  'color-palette',
+                    'shade':    'leaf-shade',
                     'potcolor': 'pot-color',
                     'potsize':  'pot-size',
                     'glow':     'glow-intensity',
@@ -3730,6 +4055,8 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                     'unlit':    'unlit-panel',
                     'canbg':    'canvas-bg',
                 };
+                // Pins saved before leaf shading existed were all scattered
+                if (!pinParams.has('shade')) pinParams.set('shade', DEFAULTS.shade);
                 for (const [urlKey, elemId] of Object.entries(paramMap)) {
                     if (pinParams.has(urlKey)) {
                         const elem = document.getElementById(elemId);
@@ -3927,7 +4254,7 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                 const params = new URLSearchParams(window.location.search);
 
                 // Require at least one known param to treat this as a URL load
-                const knownParams = ['seed','type','layers','len','angle','leaf','palette',
+                const knownParams = ['seed','type','layers','len','angle','leaf','palette','shade',
                                      'potcolor','potsize','glow','fruit','unlit','canbg',
                                      'screensaver','ssinterval','focus','discover','discoverbatch',
                                      'hidectrl','lite','liteanim'];
@@ -3941,6 +4268,7 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                     'angle':    'angle',
                     'leaf':     'leaf-len',
                     'palette':  'color-palette',
+                    'shade':    'leaf-shade',
                     'potcolor': 'pot-color',
                     'potsize':  'pot-size',
                     'glow':     'glow-intensity',
@@ -4058,6 +4386,7 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                 params.set('angle',      document.getElementById('angle').value);
                 params.set('leaf',       options.leafLen);
                 params.set('palette',    options.palette);
+                params.set('shade',      options.shade);
                 params.set('mono',       encodeURIComponent(options.monoColor));
                 params.set('potcolor',   options.potColor);
                 params.set('potsize',    options.potSize);
@@ -4597,6 +4926,8 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                 // Palette — pick randomly
                 const palette = PALETTE_LIST[Math.floor(Math.random() * PALETTE_LIST.length)].key;
                 this.setPalette(palette);
+                document.getElementById('leaf-shade').value =
+                    SHADE_MODES[Math.floor(Math.random() * SHADE_MODES.length)].id;
                 // If monochrome, pick a random preset color
                 if (palette === 'monochrome') {
                     const presets = Array.from(document.querySelectorAll('.mono-preset'));
@@ -4641,6 +4972,7 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                 setSlider('leaf-len',  options.leafLen);
                 setSlider('pot-size',  options.potSize);
                 this.setPalette(options.palette);
+                document.getElementById('leaf-shade').value = options.shade;
                 if (options.palette === 'monochrome') {
                     document.getElementById('mono-color').value = options.monoColor;
                     this.syncMonoPreset(options.monoColor);
@@ -4674,12 +5006,7 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                     }
 
                     // Silent instant-mode generation into a throwaway grid
-                    const rng       = new SeededRandom(options.seed);
-                    const grid      = new Grid();
-                    const TreeClass = treeTypeFor(options.treeType).cls;
-                    let rootY       = Tree.BOX_HEIGHT + 4 + TreeClass.rootYOffset(options);
-                    if (rootY % 2 !== 0) rootY++;
-                    new TreeClass(grid, 0, rootY, options, rng, new AnimationQueue()).draw();
+                    const grid = plantTree(options, new Grid());
 
                     let score = scoreGrid(grid);
                     if (this.lite) {
@@ -4940,6 +5267,7 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
 
                 document.getElementById('tree-type').value   = DEFAULTS.treeType;
                 this.setPalette(DEFAULTS.palette);
+                document.getElementById('leaf-shade').value  = DEFAULTS.shade;
                 document.getElementById('mono-color').value  = DEFAULTS.monoColor;
                 this.syncMonoPreset(DEFAULTS.monoColor);
                 this.updateMonoVisibility();
@@ -5320,6 +5648,7 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                     instant:       document.getElementById('instant').checked,
                     speed:         parseInt(document.getElementById('speed').value),
                     palette,
+                    shade:         document.getElementById('leaf-shade').value || DEFAULTS.shade,
                     monoColor,
                     potColor:      document.getElementById('pot-color').value,
                     potSize:       parseInt(document.getElementById('pot-size').value),
@@ -5378,8 +5707,14 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                     options.potColor = keys[Math.floor(Math.random() * keys.length)];
                 }
 
-                const rng    = new SeededRandom(options.seed);
-                const grid   = new Grid();
+                const grid = new Grid();
+
+                // Silent instant pass: gives animation its final bounds and leaf shading
+                // the finished foliage to work from.
+                const shaded  = options.shade !== 'scatter';
+                const prepass = (shaded || !options.instant)
+                    ? plantTree({ ...options, instant: true }, new Grid()) : null;
+                if (shaded) grid.shader = buildLeafShader(options.shade, resolvePalette(options), prepass);
 
                 // Lite animation: record cells in draw order, replay them on the canvas
                 let liteLog = null;
@@ -5388,16 +5723,7 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                     grid.renderHook = (x, y, cell) => { liteLog.push(x, y, cell); };
                 }
 
-                const rootX = 0;
-                // Resolve tree class before computing rootY so Cascade (and any future
-                // type) can declare how much extra vertical space it needs above the pot.
-                const TreeClass = treeTypeFor(options.treeType).cls;
-                let rootY = Tree.BOX_HEIGHT + 4 + TreeClass.rootYOffset(options);
-                if (rootY % 2 !== 0) rootY++;
-
-                const tree = new TreeClass(grid, rootX, rootY, options, rng, this.animQueue);
-
-                tree.draw();
+                plantTree(options, grid, this.animQueue);
 
                 this.shareUrlInput.value = this.buildShareUrl(options);
 
@@ -5417,15 +5743,9 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                     this.generateBtn.disabled = true;
                     this.stopBtn.disabled     = false;
 
-                    // Pre-compute the final bounding box by doing a silent instant-mode
-                    // pass with a fresh RNG and grid. This gives us fixed dimensions so
-                    // the canvas doesn't jump as cells are revealed during animation.
-                    const boundsRng  = new SeededRandom(options.seed);
-                    const boundsGrid = new Grid();
-                    const instantOpts = Object.assign({}, options, { instant: true });
-                    const boundsQueue = new AnimationQueue();
-                    const boundsTree = new TreeClass(boundsGrid, rootX, rootY, instantOpts, boundsRng, boundsQueue);
-                    boundsTree.draw();
+                    // The pre-pass gives fixed dimensions, so the canvas doesn't jump as
+                    // cells are revealed during animation.
+                    const boundsGrid = prepass;
                     const finalBounds = {
                         minX: boundsGrid.minX, maxX: boundsGrid.maxX,
                         minY: boundsGrid.minY, maxY: boundsGrid.maxY,
