@@ -55,7 +55,7 @@ There are no versioned files (e.g. `ledbonsai-v1_22.html`). Git history is the v
 - Tree types are registered in `TREE_REGISTRY` — adding a new type only requires a new subclass and one entry there. The picker, randomize rotation and pin labels derive from it. `id` is the `type` URL parameter: never renumber or reuse one.
 - Each subclass can optionally override `rootYOffset()` to request extra vertical canvas space (used by Cascade).
 - Current types: Classic, Fibonacci, Offset Fibonacci, Random Fibonacci, Literati (disabled), Cascade, Cloud Pads, Windswept.
-- `StyledTree` is the base for types composed as a whole silhouette (Cloud Pads, Windswept). Its foliage helpers use the same RNG calls for every palette and fruit setting; prefer it for new styles.
+- `StyledTree` is the base for types composed as a whole silhouette (Cascade, Cloud Pads, Windswept). Its foliage helpers use the same RNG calls for every palette and fruit setting; prefer it for new styles.
 - Each registry entry's `score` is its typical `scoreGrid()` mean and standard deviation; `bareScore` is the same for leafless palettes. Re-measure both if the type's drawing code or the scoring changes, or discovery will over- or under-pick that type.
 
 ### Palette System

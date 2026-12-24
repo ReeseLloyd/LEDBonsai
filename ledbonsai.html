@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LEDBonsai v1.43</title>
+    <title>LEDBonsai v1.44</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiBmaWxsPSIjMTExMTE0Ii8+PHJlY3QgeD0iMTAiIHk9IjI2IiB3aWR0aD0iMTIiIGhlaWdodD0iMiIgcng9IjEiIGZpbGw9IiMzYTNhNGUiLz48cmVjdCB4PSIxMSIgeT0iMjgiIHdpZHRoPSIxMCIgaGVpZ2h0PSIzIiByeD0iMSIgZmlsbD0iIzJlMmUzZSIvPjxyZWN0IHg9IjE1IiB5PSIxOCIgd2lkdGg9IjIiIGhlaWdodD0iOSIgcng9IjEiIGZpbGw9IiMzZDFlMDgiLz48bGluZSB4MT0iMTUuNSIgeTE9IjIzIiB4Mj0iNyIgeTI9IjE2IiBzdHJva2U9IiMzZDFlMDgiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48bGluZSB4MT0iMTYuNSIgeTE9IjIyIiB4Mj0iMjUiIHkyPSIxNSIgc3Ryb2tlPSIjM2QxZTA4IiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGNpcmNsZSBjeD0iNiIgY3k9IjEzIiByPSI1LjUiIGZpbGw9IiNjYzIyMDAiLz48Y2lyY2xlIGN4PSIyNSIgY3k9IjEyIiByPSI1IiBmaWxsPSIjZGQ1NTAwIi8+PGNpcmNsZSBjeD0iMTUiIGN5PSI4IiByPSI2LjUiIGZpbGw9IiNmZmFhMDAiLz48L3N2Zz4=">
     <style>
         * {
@@ -1459,7 +1459,7 @@
                 Inspired by <a href="https://github.com/Ben-Edwards44/PyBonsai" target="_blank" rel="noopener">PyBonsai</a>
                 &amp; <a href="https://github.com/mhzawadi/homebrew-cbonsai" target="_blank" rel="noopener">cbonsai</a>
             </div>
-            <div class="credit" style="margin-top:0.35rem;font-size:0.7rem;color:#333;">v1.43</div>
+            <div class="credit" style="margin-top:0.35rem;font-size:0.7rem;color:#333;">v1.44</div>
         </aside>
 
         <main class="display-area bg-black">
@@ -3371,245 +3371,6 @@
 
         */
         // ============================================
-        // Cascade (Kengai) Tree
-        // A formal bonsai style where the trunk and primary branches lean heavily
-        // to one side and arc downward, with foliage falling below the pot rim.
-        // The pot is positioned near the top of the composition; branches cascade
-        // away below it. The direction (left or right) is seeded randomly.
-        //
-        // Root position: elevated above the default baseline by rootYOffset() so
-        // the tree has room to fall. The pot draws at rootY as normal; branches
-        // grow downward and sideways from there.
-        //
-        // Angle model:
-        //   - Initial theta is strongly sideways: ±CASCADE_INITIAL_ANGLE
-        //   - Each layer adds a gravity component in the same lateral direction,
-        //     so branches arc increasingly downward as depth increases.
-        //   - A small opposing-side branch occasionally fires upward near the
-        //     base, giving the classic "reaching back" silhouette of Kengai style.
-        // ============================================
-        class CascadeTree extends Tree {
-            static ANGLE_STD_DEV      = 0.10;
-            static LEN_SCALE          = 0.78;
-            // Starting angle from vertical (radians). π/2 = horizontal; we go
-            // slightly past it so the first segment already points downward.
-            static CASCADE_INITIAL_ANGLE = Math.PI / 2 + 0.20;  // ~100° from up = 10° below horizontal
-            // Gravity added per layer in the cascade direction.
-            static GRAVITY_PER_LAYER  = 0.13;
-            // Probability of a "back branch" firing upward near the trunk base.
-            static BACK_BRANCH_CHANCE = 0.55;
-
-            // Extra rootY rows needed so the falling tree has room below the pot.
-            // Estimate: the tree descends roughly startLen * sum(LEN_SCALE^k) rows.
-            static rootYOffset(options) {
-                const L = CascadeTree.LEN_SCALE;
-                const layers = options.layers || 8;
-                let totalLen = 0, len = options.startLen || 15;
-                for (let k = 0; k < layers; k++) { totalLen += len; len *= L; }
-                // The vertical drop is bounded by totalLen (worst case all horizontal→down).
-                // Use 70% of that as a comfortable offset, rounded up to even.
-                let offset = Math.ceil(totalLen * 0.70);
-                if (offset % 2 !== 0) offset++;
-                return offset;
-            }
-
-            draw() {
-                const { initialWidth, initialAngle } = this.getInitialParams();
-                this.drawBox();
-                this.drawTreeBase(initialWidth);
-
-                // Randomize how far above the pot rim the trunk emerges (0–5 px).
-                // This varies the visual "planting depth" — some trees spring right
-                // from the rim, others rise a little before cascading away.
-                const trunkRise = this.rng.randInt(0, 5);
-                const trunkY    = this.rootY + trunkRise;
-
-                // If the trunk rises above the pot rim, draw the connecting vertical
-                // segment so there's no gap between the pot and the cascade origin.
-                if (trunkRise > 0) {
-                    this.drawLine(this.rootX, this.rootY, this.rootX, trunkY, initialWidth);
-                }
-
-                // Determine cascade direction from RNG (left = negative theta, right = positive).
-                const cascadeSign = this.rng.next() < 0.5 ? 1 : -1;
-                const startTheta  = cascadeSign * CascadeTree.CASCADE_INITIAL_ANGLE
-                                    + this.rng.normalvariate(0, CascadeTree.ANGLE_STD_DEV);
-
-                // Optional "back branch": a short upward branch on the opposite side,
-                // fired from near the base — the hallmark of classic Kengai composition.
-                if (this.rng.next() < CascadeTree.BACK_BRANCH_CHANCE) {
-                    const backTheta = -cascadeSign * this.rng.normalvariate(
-                        this.options.angleMean * 0.8, CascadeTree.ANGLE_STD_DEV
-                    );
-                    const backLen   = this.options.startLen * 0.45;
-                    const backWidth = Math.max(1, initialWidth - 1);
-                    this.drawBackBranch(this.rootX, trunkY, backLen, backWidth, backTheta, 0);
-                } else {
-                    // Consume the same RNG calls as drawBackBranch would, to keep
-                    // the cascade sequence stable whether back branch fires or not.
-                    this.rng.normalvariate(this.options.angleMean * 0.8, CascadeTree.ANGLE_STD_DEV);
-                }
-
-                this.drawBranch(
-                    this.rootX, trunkY,
-                    1, cascadeSign,
-                    this.options.startLen, initialWidth, startTheta
-                );
-            }
-
-            // Back branch: a short upward-reaching sub-tree on the non-cascade side.
-            // Recurses for at most 2–3 layers then terminates with leaves.
-            drawBackBranch(x, y, length, width, theta, depth) {
-                const end = this.getEndCoords(x, y, length, theta);
-                this.drawLine(x, y, end.x, end.y, Math.round(width));
-                if (depth >= 2 || length < 4) {
-                    this.drawLeavesAtTip(end.x, end.y, theta);
-                    return;
-                }
-                const numChildren = this.rng.next() < 0.6 ? 2 : 1;
-                let sign = 1;
-                for (let i = 0; i < numChildren; i++) {
-                    const childTheta = theta + sign * this.rng.normalvariate(
-                        this.options.angleMean * 0.7, CascadeTree.ANGLE_STD_DEV
-                    );
-                    this.drawBackBranch(
-                        end.x, end.y,
-                        length * 0.65, Math.max(1, width - 1),
-                        childTheta, depth + 1
-                    );
-                    sign *= -1;
-                }
-            }
-
-            // Main cascade branch. cascadeSign (+1 or -1) is the direction the tree falls,
-            // used to apply gravity consistently in one lateral direction.
-            drawBranch(x, y, layer, cascadeSign, length, width, theta) {
-                if (layer >= this.options.layers) {
-                    this.drawLeavesAtTip(x, y, theta);
-                    return;
-                }
-                const end = this.getEndCoords(x, y, length, theta);
-                this.drawLine(x, y, end.x, end.y, Math.round(width));
-                this.drawEndBranches(x, y, layer, cascadeSign, length, width, theta);
-            }
-
-            drawEndBranches(startX, startY, layer, cascadeSign, length, width, theta) {
-                // 1–2 branches; sparser near base (more dramatic cascade silhouette)
-                const numBranches = this.rng.next() < (layer < 3 ? 0.45 : 0.75) ? 2 : 1;
-                const newWidth    = Math.max(1, width - 1);
-                const newLength   = length * CascadeTree.LEN_SCALE;
-                const end         = this.getEndCoords(startX, startY, length, theta);
-
-                // Gravity: each layer pushes theta further in the cascade direction.
-                // The accumulated gravity makes early branches flow out sideways,
-                // then arc downward elegantly at depth.
-                const gravity = cascadeSign * layer * CascadeTree.GRAVITY_PER_LAYER;
-
-                let sign = 1;
-                for (let i = 0; i < numBranches; i++) {
-                    const spread   = this.rng.normalvariate(this.options.angleMean, CascadeTree.ANGLE_STD_DEV);
-                    const newTheta = theta + sign * spread + gravity;
-                    this.drawBranch(end.x, end.y, layer + 1, cascadeSign, newLength, newWidth, newTheta);
-                    sign *= -1;
-                }
-            }
-
-            // Direction-aware leaf clusters for cascade tips.
-            // Fires more particles than the default Leaves class (6 vs 4) and uses a
-            // gravity vector perpendicular to the terminal branch direction, so particles
-            // cluster around the tip rather than flying away from it.
-            drawLeavesAtTip(x, y, theta) {
-                // Bare palettes (e.g. Winter Bare) have no leaves array — skip foliage,
-                // optionally render a single fruit/snow dot the same way Leaves.draw() does.
-                if (this.palette.bare) {
-                    if (this.options.showFruit && this.palette.fruit &&
-                        this.rng.next() < this.palette.fruit.chance) {
-                        const color = this.getFruitColorForLeaves();
-                        if (color) {
-                            const rx = Math.round(x), ry = Math.round(y);
-                            if (this.options.instant) {
-                                this.grid.setChar(rx, ry, color, 'leaf_sparse', false);
-                            } else {
-                                this.animQueue.add(() => { this.grid.setChar(rx, ry, color, 'leaf_sparse', false); });
-                            }
-                        }
-                    }
-                    return;
-                }
-
-                const NUM_PARTICLES = 6;
-                const leafLen = this.options.leafLen;
-
-                // Gravity perpendicular to branch direction, pointing inward toward
-                // the cluster center. Branch direction is (sin θ, cos θ) in grid space;
-                // the perpendicular that pulls particles back toward the tip is (-sin θ, -cos θ).
-                const gx = -Math.sin(theta);
-                const gy = -Math.cos(theta);
-
-                for (let i = 0; i < NUM_PARTICLES; i++) {
-                    let vx = this.rng.randFloat(-1, 1);
-                    let vy = this.rng.randFloat(-1, 1);
-                    // Normalize
-                    const mag = Math.sqrt(vx * vx + vy * vy) || 1;
-                    vx /= mag;  vy /= mag;
-
-                    let px = x, py = y;
-
-                    for (let j = 0; j < leafLen; j++) {
-                        px += vx;
-                        py += vy;
-
-                        const distanceRatio = j / leafLen;
-                        const isFruit = this.options.showFruit &&
-                            this.palette.fruit &&
-                            this.rng.next() < this.palette.fruit.chance;
-
-                        let color, glowKey;
-                        if (isFruit) {
-                            color = this.getFruitColorForLeaves();
-                            const style = this.palette.fruit.style;
-                            glowKey = (style === 'cone' || style === 'catkin') ? 'leaf_medium' : 'fruit';
-                        } else {
-                            color = this.getLeafColorForLeaves();
-                            glowKey = distanceRatio < 0.3 ? 'leaf_dense'
-                                    : distanceRatio < 0.7 ? 'leaf_medium'
-                                    : 'leaf_sparse';
-                        }
-
-                        if (!color) continue;
-
-                        const rx = Math.round(px);
-                        const ry = Math.round(py);
-                        if (this.options.instant) {
-                            this.grid.setChar(rx, ry, color, glowKey, false, !isFruit);
-                        } else {
-                            const _rx = rx, _ry = ry, _color = color, _glowKey = glowKey;
-                            this.animQueue.add(() => { this.grid.setChar(_rx, _ry, _color, _glowKey, false, !isFruit); });
-                        }
-
-                        // Apply gravity toward cluster center, weighted by depth
-                        const weight = j / leafLen;
-                        vx += gx * weight;
-                        vy += gy * weight;
-                    }
-                }
-            }
-
-            // Helpers that mirror Leaves.getLeafColor / getFruitColor using this.rng
-            getLeafColorForLeaves() {
-                if (!this.palette.leaves || this.palette.leaves.length === 0) return null;
-                const p = this.rng.choice(this.palette.leaves);
-                return `rgb(${this.rng.randInt(p.r[0], p.r[1])}, ${this.rng.randInt(p.g[0], p.g[1])}, ${this.rng.randInt(p.b[0], p.b[1])})`;
-            }
-
-            getFruitColorForLeaves() {
-                if (!this.palette.fruit || !this.palette.fruit.colors || this.palette.fruit.colors.length === 0) return null;
-                const p = this.rng.choice(this.palette.fruit.colors);
-                return `rgb(${this.rng.randInt(p.r[0], p.r[1])}, ${this.rng.randInt(p.g[0], p.g[1])}, ${this.rng.randInt(p.b[0], p.b[1])})`;
-            }
-        }
-
-        // ============================================
         // Styled Trees — shared base for silhouettes composed as a whole (a trunk line,
         // then branches placed along it) rather than grown by recursive branching.
         // Every draw consumes the same RNG calls whatever the palette or fruit setting,
@@ -3825,6 +3586,135 @@
         }
 
         // ============================================
+        // Cascade (Kengai) Tree
+        // The trunk rises from the pot, arcs over the rim and falls well below it, with
+        // foliage stepping down both sides and usually a small crown above the pot. The
+        // whole fall is one curve, so it always hangs; the side follows the per-seed flip.
+        // Layers sets the length and number of branches, Branch Angle how steeply it
+        // falls and Leaf Length how deep and trailing the foliage is.
+        // ============================================
+        class CascadeTree extends StyledTree {
+            static CROWN_CHANCE = 0.8;
+
+            static fallLength(options) {
+                return options.startLen * (1.5 + 0.13 * options.layers);
+            }
+
+            // Room below the pot for the longest fall and its foliage.
+            static rootYOffset(options) {
+                return Math.ceil(CascadeTree.fallLength(options) * 1.3);
+            }
+
+            draw() {
+                const { rng, options } = this;
+                const side   = this.mirrorFlip;
+                const length = CascadeTree.fallLength(options);
+                const width  = Math.max(3, Math.min(6, Math.round(options.startLen / 3.5)));
+                const steep  = Math.max(0, Math.min(1, (options.angleMean * 180 / Math.PI - 20) / 45));
+                const rise   = length * rng.randFloat(0.08, 0.22);
+                // Far enough out for the falling trunk to clear the rim
+                const reach  = Math.max(this.boxTopWidth / 2 + width + 4,
+                                        length * (0.85 - 0.5 * steep) * rng.randFloat(0.85, 1.15));
+                const drop   = length * (0.5 + 0.42 * steep) * rng.randFloat(0.88, 1.12);
+                const wave   = length * rng.randFloat(0.07, 0.14), waves = rng.randFloat(1.3, 2.3);
+                const elbow  = rng.randFloat(0.7, 1.15);            // how far out the bend sits
+                const tuck   = reach * rng.randFloat(-0.15, 0.3);   // tip swings back in or out
+
+                // Bezier from the pot, over the rim and down, with a little movement in the fall
+                const trunk = t => {
+                    const u = 1 - t, a = 3 * u * u * t, b = 3 * u * t * t, c = t * t * t;
+                    const sway = wave * Math.sin(2 * Math.PI * waves * t) * t;
+                    return {
+                        x: this.rootX + side * (a * reach * 0.12 + b * reach * elbow + c * (reach + tuck) + sway),
+                        y: this.rootY + a * rise * 1.9 + b * rise * 1.5 - c * drop,
+                    };
+                };
+
+                this.drawBox();
+                this.drawTreeBase(width + 2);
+                // Second pass half a cell over: closes pinholes in thick, slanting wood
+                this.drawCurve(trunk, length * 1.3, width, 1.6);
+                this.drawCurve(t => ({ x: trunk(t).x + 0.5, y: trunk(t).y }), length * 1.3, width - 1, 1);
+
+                if (rng.next() < CascadeTree.CROWN_CHANCE) this.drawCrown(trunk(0.24), side, length, width);
+
+                const count = 3 + Math.round(options.layers * 0.4);
+                const potBottom = this.rootY - Tree.BOX_HEIGHT - 2;
+                let out = 1;
+                for (let i = 0; i < count; i++) {
+                    const f    = i / (count - 1);
+                    const from = trunk(0.44 + 0.5 * f + rng.randFloat(-0.035, 0.035));
+                    const size = length * (0.33 - 0.1 * f) * rng.randFloat(0.7, 1.25);
+                    // Branches toward the pot only start once they can pass beneath it
+                    const dir  = out < 0 && from.y > potBottom - size * 0.5 ? 1 : out;
+                    // The first branch lifts off the arch; the rest hang
+                    this.drawFallingBranch(from, side * dir, size, Math.max(1, width - 2 - 2 * f), i === 0);
+                    out = -out;
+                }
+                const tip = trunk(1);
+                this.drawDrape(tip.x, tip.y, length * rng.randFloat(0.12, 0.17), side);
+            }
+
+            // A short upright branch over the pot, balancing the fall.
+            drawCrown(from, side, length, width) {
+                const { rng } = this;
+                const lean = -side * length * rng.randFloat(0.02, 0.16);
+                const up   = length * rng.randFloat(0.14, 0.26);
+                const bend = side * length * rng.randFloat(0.02, 0.05);
+                const stem = t => ({ x: from.x + lean * t + bend * Math.sin(Math.PI * t), y: from.y + up * t });
+                this.drawCurve(stem, up, Math.max(2, width - 2), 1);
+                const top = stem(1), size = length * rng.randFloat(0.13, 0.18);
+                this.drawDrape(top.x, top.y, size, -side);
+                const mid = stem(0.45);
+                this.drawDrape(mid.x - side * size * 0.8, mid.y, size * 0.6, -side);
+            }
+
+            drawFallingBranch(from, dir, size, width, lifts) {
+                const { rng } = this;
+                const lift  = size * rng.randFloat(0.1, 0.3), fall = size * rng.randFloat(0.15, 0.45) * (lifts ? -1 : 1);
+                const point = t => ({
+                    x: from.x + dir * size * t,
+                    y: from.y + lift * Math.sin(Math.PI * t) - fall * t * t,
+                });
+                this.drawCurve(point, size, width, 1);
+                const end = point(1);
+                this.drawDrape(end.x, end.y, size * rng.randFloat(0.52, 0.7), dir);
+            }
+
+            // A clump of foliage `rx` cells either side of (cx, cy): domed, sagging toward
+            // `dir`, with strands trailing from its underside.
+            drawDrape(cx, cy, rx, dir) {
+                const { rng, options } = this;
+                rx = Math.max(4, rx);
+                const ry   = Math.max(2.5, rx * (0.26 + 0.045 * options.leafLen));
+                const sag  = rx * rng.randFloat(0.2, 0.45);
+                const base = u => cy - sag * (u * dir + 1) * (u * dir + 1) * 0.35;
+                const bump = rng.randFloat(1.5, 2.5), shift = rng.randFloat(0, Math.PI);
+
+                // Supporting twigs, visible through gaps and on bare palettes
+                for (let i = -2; i <= 2; i++) {
+                    const u = i * 0.38, tx = cx + u * rx, ty = base(u) + ry * rng.randFloat(0.2, 0.6);
+                    this.drawLine(cx, cy, tx, ty, 1);
+                    this.drawTip(tx, ty);
+                }
+
+                for (let dx = -Math.ceil(rx); dx <= Math.ceil(rx); dx++) {
+                    const u    = dx / rx;
+                    const arc  = Math.sqrt(Math.max(0, 1 - u * u));
+                    const top  = ry * arc * (0.82 + 0.18 * Math.sin(bump * Math.PI * u + shift));
+                    const trail = rng.next() < 0.4 ? rng.randFloat(0, 1) * options.leafLen * 0.8 * arc : 0;
+                    const low  = -ry * 0.3 * arc - trail;
+                    for (let dy = Math.floor(low); dy <= Math.ceil(top); dy++) {
+                        const v    = dy >= 0 ? dy / ry : dy / (ry * 0.55 + trail);
+                        const edge = Math.min(1, Math.sqrt(u * u + v * v));
+                        const keep = rng.next() < (edge < 0.7 ? 0.95 : edge < 0.92 ? 0.78 : 0.42);
+                        if (keep) this.drawFoliage(cx + dx, base(u) + dy, edge);
+                    }
+                }
+            }
+        }
+
+        // ============================================
         // Tree Type Registry
         // The single list of tree types: the picker, randomize rotation, pin labels and
         // both generation paths read from it. `id` is the `type` URL parameter, so never
@@ -3840,7 +3730,7 @@
             { id: 2, name: 'Offset Fibonacci', cls: OffsetFibTree, score: [0.581, 0.062], bareScore: [0.602, 0.048] },
             { id: 3, name: 'Random Fibonacci', cls: RandomOffsetFibTree, score: [0.554, 0.060], bareScore: [0.603, 0.048] },
             { id: 4, name: 'Literati',         cls: ClassicTree, disabled: true, score: [0.572, 0.062], bareScore: [0.631, 0.061] },  // too sparse; draws Classic
-            { id: 5, name: 'Cascade',          cls: CascadeTree, score: [0.537, 0.084], bareScore: [0.585, 0.052] },
+            { id: 5, name: 'Cascade',          cls: CascadeTree, score: [0.608, 0.066], bareScore: [0.616, 0.041] },
             { id: 6, name: 'Cloud Pads',       cls: CloudPadTree, score: [0.686, 0.036], bareScore: [0.660, 0.029] },
             { id: 7, name: 'Windswept',        cls: WindsweptTree, score: [0.600, 0.043], bareScore: [0.664, 0.024] },
         ];
@@ -3917,14 +3807,14 @@
             let len   = startLen;
             let width = Math.max(1, Math.min(6, Math.floor(startLen / 5)));
 
-            if (treeType === 0 || treeType === 5) {
-                // ClassicTree / CascadeTree: ~2 branches per node upper bound
+            if (treeType === 0) {
+                // ClassicTree: ~2 branches per node upper bound
                 for (let k = 1; k < layers; k++) {
                     totalDots += Math.pow(2, k - 1) * segDots(len, width);
                     len *= LEN_SCALE;  width = Math.max(1, width - 1);
                 }
                 totalDots += Math.pow(2, layers - 1) * NUM_LEAVES * leafLen;
-            } else if (treeType === 6 || treeType === 7) {
+            } else if (treeType === 5 || treeType === 6 || treeType === 7) {
                 // Styled trees grow with area, not exponentially with layers
                 totalDots = startLen * startLen * layers;
             } else if (treeType === 4) {

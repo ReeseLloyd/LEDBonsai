@@ -1,5 +1,5 @@
 # LEDBonsai — Documentation
-**Version 1.43**
+**Version 1.44**
 
 LEDBonsai is a single-file, self-contained HTML application that generates procedural bonsai trees rendered as glowing LED dot-matrix displays. Trees are deterministic — any tree can be exactly reproduced from its seed and settings. No server, no dependencies, no installation required.
 
@@ -97,7 +97,7 @@ Eight tree types are implemented. Seven are currently selectable; **Literati is 
 | **Offset Fibonacci** | Fibonacci branching with additional positional offset along parent branches, creating more organic-feeling growth. |
 | **Random Fibonacci** | Fibonacci branching with fully randomized growth-point positions along each branch rather than strictly at the tips. Produces the most naturalistic and unpredictable results. |
 | **Literati** *(disabled)* | Inspired by the formal Japanese *bunjin* (literati) bonsai style. A thin trunk meanders dramatically with each layer. Branching is suppressed in the lower half of the tree and sparse near the apex, concentrating foliage into a few expressive clusters at the top. Looks painterly and minimal compared to the denser types. |
-| **Cascade** | Inspired by the *kengai* (cascade) bonsai style. The pot is positioned near the top of the composition; the trunk and branches lean strongly to one side and arc downward, with foliage falling below the pot rim. A short upward "back branch" on the opposite side appears in most seeds, providing the compositional balance characteristic of authentic Kengai style. The cascade direction (left or right) and the height at which the trunk emerges from the pot are both randomized per seed. |
+| **Cascade** | Inspired by the *kengai* (cascade) bonsai style. The trunk rises from a pot set high in the composition, arcs over the rim and falls well below it, with clumps of trailing foliage stepping down both sides. Most seeds also carry a small crown above the pot to balance the fall. The side it falls on varies per seed. **Layers** sets the length and number of branches, **Branch Angle** how steeply it falls, and **Leaf Length** how deep and trailing the foliage is. |
 | **Cloud Pads** | The classic informal-upright silhouette: a thick S-curved trunk with alternating branches, each carrying a flat-bottomed cloud of foliage, and open space between them. Layers sets the number of branches, Branch Angle their droop, Leaf Length the depth of the pads. |
 | **Windswept** | Inspired by the *fukinagashi* style: a slanting trunk with all foliage streaming one way, as if shaped by a coastal wind. Layers sets the number of branches, Branch Angle the lean, Leaf Length how far the foliage streams. |
 
@@ -354,6 +354,7 @@ chromium --kiosk "http://your-host/ledbonsai.html?lite=1"
 
 | Version | Changes |
 |---|---|
+| **1.44** | Redrew Cascade so it always falls below the pot, with an S-curved trunk and stepped, trailing foliage. Breaking for Cascade only: existing Cascade links and pins show a different tree. The Tree of the Day may also change |
 | **1.43** | Unattended displays: with discovery on, the pot color no longer sticks after the first tree, Winter Bare no longer appears twice as often as other palettes, and auto-advance recovers from errors; Randomize All varies pot size and avoids overgrown trees; kiosk examples use discovery. Existing links and pins are unchanged, but the Tree of the Day changes |
 | **1.42** | Added Tree of the Day: a date-seeded tree that is the same for everyone (button, and `daily=1` for bookmarks) |
 | **1.41** | The main display is now drawn on a canvas instead of thousands of text elements; no intended visual change. Groundwork for ambient motion |
