@@ -1,5 +1,5 @@
 # LEDBonsai — Documentation
-**Version 1.46**
+**Version 1.47**
 
 LEDBonsai is a single-file, self-contained HTML application that generates procedural bonsai trees rendered as glowing LED dot-matrix displays. Trees are deterministic — any tree can be exactly reproduced from its seed and settings. No server, no dependencies, no installation required.
 
@@ -30,7 +30,7 @@ Open `ledbonsai.html` in any modern web browser. A tree generates automatically 
 | **Color Palette** | — | Autumn | Visual color scheme for branches and foliage (see [Palettes](#color-palettes)). |
 | **Leaf Shading** | — | Scattered | How the palette's leaf colors are placed on the tree (see [Leaf Shading](#leaf-shading)). |
 | **Layers** | 3 – 15 | 10 | Number of branching iterations. Higher values produce larger, denser trees. See [Memory Safety](#memory-safety) for the limit on extreme settings. |
-| **Branch Length** | 5 – 30 | 18 | Starting length of the trunk and primary branches in grid cells. |
+| **Branch Length** | 5 – 30 | 18 | Starting length of the trunk and primary branches in grid cells. Trunk thickness scales with it. |
 | **Branch Angle** | 15° – 75° | 40° | Mean angle of branch divergence from the parent. Higher values produce wider, more spreading trees. |
 | **Leaf Length** | 1 – 10 | 5 | Length of terminal leaf clusters. |
 
@@ -354,6 +354,7 @@ chromium --kiosk "http://your-host/ledbonsai.html?lite=1"
 
 | Version | Changes |
 |---|---|
+| **1.47** | Thicker, tapered trunks with flared roots on Classic and the three Fibonacci types. Existing links and pins keep every branch and leaf and gain wood around the trunk. The Tree of the Day may change |
 | **1.46** | Cloud Pads now come upright, leaning or twin-trunked, and from sparse to full. Breaking for Cloud Pads only: existing Cloud Pads links and pins show a different tree. The Tree of the Day may also change |
 | **1.45** | Redrew Windswept with branches of varied length and pitch, fine twigs and windward stubs. Breaking for Windswept only: existing Windswept links and pins show a different tree. The Tree of the Day may also change |
 | **1.44** | Redrew Cascade so it always falls below the pot, with an S-curved trunk and stepped, trailing foliage. Breaking for Cascade only: existing Cascade links and pins show a different tree. The Tree of the Day may also change |

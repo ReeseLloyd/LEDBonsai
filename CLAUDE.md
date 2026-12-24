@@ -56,6 +56,7 @@ There are no versioned files (e.g. `ledbonsai-v1_22.html`). Git history is the v
 - Each subclass can optionally override `rootYOffset()` to request extra vertical canvas space (used by Cascade).
 - Current types: Classic, Fibonacci, Offset Fibonacci, Random Fibonacci, Literati (disabled), Cascade, Cloud Pads, Windswept.
 - `StyledTree` is the base for types composed as a whole silhouette (Cascade, Cloud Pads, Windswept). Its foliage helpers use the same RNG calls for every palette and fruit setting; prefer it for new styles.
+- `thickenBranch()` adds wood around the trunk and first limbs of the branching types. It has its own random stream and only fills empty cells (`Grid.setFiller()`), so a seed's branches and foliage are the same with or without it. Keep it that way.
 - Each registry entry's `score` is its typical `scoreGrid()` mean and standard deviation; `bareScore` is the same for leafless palettes. Re-measure both if the type's drawing code or the scoring changes, or discovery will over- or under-pick that type.
 
 ### Palette System

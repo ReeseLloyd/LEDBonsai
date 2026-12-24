@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LEDBonsai v1.46</title>
+    <title>LEDBonsai v1.47</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiBmaWxsPSIjMTExMTE0Ii8+PHJlY3QgeD0iMTAiIHk9IjI2IiB3aWR0aD0iMTIiIGhlaWdodD0iMiIgcng9IjEiIGZpbGw9IiMzYTNhNGUiLz48cmVjdCB4PSIxMSIgeT0iMjgiIHdpZHRoPSIxMCIgaGVpZ2h0PSIzIiByeD0iMSIgZmlsbD0iIzJlMmUzZSIvPjxyZWN0IHg9IjE1IiB5PSIxOCIgd2lkdGg9IjIiIGhlaWdodD0iOSIgcng9IjEiIGZpbGw9IiMzZDFlMDgiLz48bGluZSB4MT0iMTUuNSIgeTE9IjIzIiB4Mj0iNyIgeTI9IjE2IiBzdHJva2U9IiMzZDFlMDgiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48bGluZSB4MT0iMTYuNSIgeTE9IjIyIiB4Mj0iMjUiIHkyPSIxNSIgc3Ryb2tlPSIjM2QxZTA4IiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGNpcmNsZSBjeD0iNiIgY3k9IjEzIiByPSI1LjUiIGZpbGw9IiNjYzIyMDAiLz48Y2lyY2xlIGN4PSIyNSIgY3k9IjEyIiByPSI1IiBmaWxsPSIjZGQ1NTAwIi8+PGNpcmNsZSBjeD0iMTUiIGN5PSI4IiByPSI2LjUiIGZpbGw9IiNmZmFhMDAiLz48L3N2Zz4=">
     <style>
         * {
@@ -1459,7 +1459,7 @@
                 Inspired by <a href="https://github.com/Ben-Edwards44/PyBonsai" target="_blank" rel="noopener">PyBonsai</a>
                 &amp; <a href="https://github.com/mhzawadi/homebrew-cbonsai" target="_blank" rel="noopener">cbonsai</a>
             </div>
-            <div class="credit" style="margin-top:0.35rem;font-size:0.7rem;color:#333;">v1.46</div>
+            <div class="credit" style="margin-top:0.35rem;font-size:0.7rem;color:#333;">v1.47</div>
         </aside>
 
         <main class="display-area bg-black">
@@ -1672,10 +1672,12 @@
                 // Optional (x, y, color) => color applied to foliage cells, set by
                 // leaf shading. Null leaves the drawn colors alone ("scattered").
                 this.shader = null;
+                this.filler = new Set();   // keys drawn by setFiller() and not drawn over since
             }
 
             clear() {
                 this.cells = new Map();
+                this.filler = new Set();
                 this.minX = Infinity;
                 this.maxX = -Infinity;
                 this.minY = Infinity;
@@ -1695,9 +1697,20 @@
                 this.minY = Math.min(this.minY, sy);
                 this.maxY = Math.max(this.maxY, sy);
                 const cell = { color, glowKey, isUnlit, isLeaf };
-                this.cells.set(this.getKey(sx, sy), cell);
+                const key  = this.getKey(sx, sy);
+                // Clustered shading depends on the order cells were first drawn, so drawing
+                // over filler must leave no trace of it
+                if (this.filler.delete(key)) this.cells.delete(key);
+                this.cells.set(key, cell);
                 if (this.renderHook) this.renderHook(sx, sy, cell);
                 return { screenX: sx, screenY: sy };
+            }
+
+            // Draw a cell only if nothing is there yet. Anything drawn later replaces it.
+            setFiller(x, y, color, glowKey) {
+                if (this.getCell(x, y)) return;
+                this.setChar(x, y, color, glowKey);
+                this.filler.add(this.getKey(x, y));
             }
 
             getCell(x, y) {
@@ -2666,6 +2679,11 @@
             static BOX_HEIGHT = 3;
             static MAX_TOP_WIDTH = 35;
 
+            // thickenBranch(): trunk width as a fraction of Branch Length, and
+            // [start, end] width of each layer relative to that.
+            static WOOD_WIDTH = 0.4;
+            static WOOD_TAPER = [[1.1, 0.72], [0.66, 0.48], [0.44, 0.34]];
+
             // Pot color palettes (same as JSBonsai)
             static POT_COLORS = {
                 terracotta: { name: 'Terracotta', color: 'rgb(180, 90, 50)',  rimColor: 'rgb(200, 110, 65)', accentColor: 'rgb(150, 70, 40)',  fillColor: 'rgb(160, 80, 45)'  },
@@ -2739,15 +2757,15 @@
                 }
             }
 
-            getBranchColor() {
+            getBranchColor(rng = this.rng) {
                 const p = this.palette.branch;
-                return `rgb(${this.rng.randInt(p.r[0], p.r[1])}, ${this.rng.randInt(p.g[0], p.g[1])}, ${this.rng.randInt(p.b[0], p.b[1])})`;
+                return `rgb(${rng.randInt(p.r[0], p.r[1])}, ${rng.randInt(p.g[0], p.g[1])}, ${rng.randInt(p.b[0], p.b[1])})`;
             }
 
-            getBarkMarkColor() {
+            getBarkMarkColor(rng = this.rng) {
                 if (!this.palette.barkMarks) return null;
                 const p = this.palette.barkMarks;
-                return `rgb(${this.rng.randInt(p.r[0], p.r[1])}, ${this.rng.randInt(p.g[0], p.g[1])}, ${this.rng.randInt(p.b[0], p.b[1])})`;
+                return `rgb(${rng.randInt(p.r[0], p.r[1])}, ${rng.randInt(p.g[0], p.g[1])}, ${rng.randInt(p.b[0], p.b[1])})`;
             }
 
             // Always consumes exactly 3 RNG calls (r, g, b) regardless of palette,
@@ -2828,6 +2846,40 @@
                     x: startX + length * Math.sin(theta) * this.mirrorFlip,
                     y: startY + length * Math.cos(theta)
                 };
+            }
+
+            // Extra wood around the trunk and main limbs of the branching types: a wide base
+            // that tapers upward, with flared roots. It only fills cells that are still empty
+            // and has its own random stream, so the branches and foliage of a seed are exactly
+            // what they would be without it. Call it before drawing the branch itself.
+            thickenBranch(x1, y1, x2, y2, layer) {
+                const taper = Tree.WOOD_TAPER[layer - 1];
+                if (!taper) return;
+                const { options } = this;
+                this.woodRng = this.woodRng || new SeededRandom(options.seed ^ 0x5bd1e995);
+                const full = Math.min(options.startLen * Tree.WOOD_WIDTH, this.boxTopWidth * 0.35) / 2;
+                const flare = layer === 1 ? full * 0.45 : 0;
+                const dx = x2 - x1, dy = y2 - y1, len2 = dx * dx + dy * dy;
+                if (len2 === 0) return;
+                const reach = Math.ceil(full + flare);
+
+                for (let y = Math.max(this.rootY, Math.floor(Math.min(y1, y2)) - reach); y <= Math.max(y1, y2) + reach; y++) {
+                    for (let x = Math.floor(Math.min(x1, x2)) - reach; x <= Math.max(x1, x2) + reach; x++) {
+                        const t = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / len2));
+                        const radius = full * (taper[0] + (taper[1] - taper[0]) * t)
+                                     + flare * Math.exp(-(y - this.rootY) / 1.6);
+                        if (Math.hypot(x - x1 - dx * t, y - y1 - dy * t) > radius) continue;
+                        this.addWood(x, y, radius * 2);
+                    }
+                }
+            }
+
+            addWood(x, y, width) {
+                const mark  = this.woodRng.next() < this.getBarkMarkChance(width);
+                const color = (mark && this.getBarkMarkColor(this.woodRng)) || this.getBranchColor(this.woodRng);
+                const glow  = this.getGlowKeyForWidth(width);
+                const draw  = () => this.grid.setFiller(x, y, color, glow);
+                if (this.options.instant) draw(); else this.animQueue.add(draw);
             }
 
             // Map branch width to a glow key for density simulation
@@ -3038,6 +3090,7 @@
                     return;
                 }
                 const end = this.getEndCoords(x, y, length, theta);
+                this.thickenBranch(x, y, end.x, end.y, layer);
                 this.drawLine(x, y, end.x, end.y, Math.round(width));
                 this.drawEndBranches(x, y, layer, length, width, theta);
             }
@@ -3112,6 +3165,7 @@
                     return;
                 }
                 const end = this.getEndCoords(x, y, length, theta);
+                this.thickenBranch(x, y, end.x, end.y, layerInx);
                 this.drawLine(x, y, end.x, end.y, Math.round(width));
                 this.drawEndBranches(x, y, layerInx, branchInx, length, width, theta);
             }
@@ -3787,11 +3841,11 @@
         // same for palettes without foliage.
         // ============================================
         const TREE_REGISTRY = [
-            { id: 0, name: 'Classic',          cls: ClassicTree, score: [0.572, 0.062], bareScore: [0.631, 0.061] },
-            { id: 1, name: 'Fibonacci',        cls: FibonacciTree, score: [0.604, 0.057], bareScore: [0.623, 0.044] },
-            { id: 2, name: 'Offset Fibonacci', cls: OffsetFibTree, score: [0.581, 0.062], bareScore: [0.602, 0.048] },
-            { id: 3, name: 'Random Fibonacci', cls: RandomOffsetFibTree, score: [0.554, 0.060], bareScore: [0.603, 0.048] },
-            { id: 4, name: 'Literati',         cls: ClassicTree, disabled: true, score: [0.572, 0.062], bareScore: [0.631, 0.061] },  // too sparse; draws Classic
+            { id: 0, name: 'Classic',          cls: ClassicTree, score: [0.571, 0.060], bareScore: [0.642, 0.052] },
+            { id: 1, name: 'Fibonacci',        cls: FibonacciTree, score: [0.614, 0.055], bareScore: [0.632, 0.049] },
+            { id: 2, name: 'Offset Fibonacci', cls: OffsetFibTree, score: [0.589, 0.061], bareScore: [0.618, 0.047] },
+            { id: 3, name: 'Random Fibonacci', cls: RandomOffsetFibTree, score: [0.563, 0.056], bareScore: [0.605, 0.046] },
+            { id: 4, name: 'Literati',         cls: ClassicTree, disabled: true, score: [0.571, 0.060], bareScore: [0.642, 0.052] },  // too sparse; draws Classic
             { id: 5, name: 'Cascade',          cls: CascadeTree, score: [0.608, 0.066], bareScore: [0.616, 0.041] },
             { id: 6, name: 'Cloud Pads',       cls: CloudPadTree, score: [0.677, 0.044], bareScore: [0.631, 0.035] },
             { id: 7, name: 'Windswept',        cls: WindsweptTree, score: [0.597, 0.052], bareScore: [0.596, 0.046] },
