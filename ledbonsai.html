@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LEDBonsai v1.40</title>
+    <title>LEDBonsai v1.41</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiBmaWxsPSIjMTExMTE0Ii8+PHJlY3QgeD0iMTAiIHk9IjI2IiB3aWR0aD0iMTIiIGhlaWdodD0iMiIgcng9IjEiIGZpbGw9IiMzYTNhNGUiLz48cmVjdCB4PSIxMSIgeT0iMjgiIHdpZHRoPSIxMCIgaGVpZ2h0PSIzIiByeD0iMSIgZmlsbD0iIzJlMmUzZSIvPjxyZWN0IHg9IjE1IiB5PSIxOCIgd2lkdGg9IjIiIGhlaWdodD0iOSIgcng9IjEiIGZpbGw9IiMzZDFlMDgiLz48bGluZSB4MT0iMTUuNSIgeTE9IjIzIiB4Mj0iNyIgeTI9IjE2IiBzdHJva2U9IiMzZDFlMDgiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48bGluZSB4MT0iMTYuNSIgeTE9IjIyIiB4Mj0iMjUiIHkyPSIxNSIgc3Ryb2tlPSIjM2QxZTA4IiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGNpcmNsZSBjeD0iNiIgY3k9IjEzIiByPSI1LjUiIGZpbGw9IiNjYzIyMDAiLz48Y2lyY2xlIGN4PSIyNSIgY3k9IjEyIiByPSI1IiBmaWxsPSIjZGQ1NTAwIi8+PGNpcmNsZSBjeD0iMTUiIGN5PSI4IiByPSI2LjUiIGZpbGw9IiNmZmFhMDAiLz48L3N2Zz4=">
     <style>
         * {
@@ -281,8 +281,15 @@
             transition: transform 0.1s ease-out;
         }
 
+        /* Sized in JS to the tree's grid. The canvas inside overhangs it so glow
+           from the outermost LEDs isn't cut off. */
         #tree-canvas {
             display: block;
+            position: relative;
+        }
+        #tree-canvas canvas {
+            position: absolute;
+            pointer-events: none;
         }
 
         /* Canvas background color options — applied to display-area to cover the full panel */
@@ -1450,7 +1457,7 @@
                 Inspired by <a href="https://github.com/Ben-Edwards44/PyBonsai" target="_blank" rel="noopener">PyBonsai</a>
                 &amp; <a href="https://github.com/mhzawadi/homebrew-cbonsai" target="_blank" rel="noopener">cbonsai</a>
             </div>
-            <div class="credit" style="margin-top:0.35rem;font-size:0.7rem;color:#333;">v1.40</div>
+            <div class="credit" style="margin-top:0.35rem;font-size:0.7rem;color:#333;">v1.41</div>
         </aside>
 
         <main class="display-area bg-black">
@@ -1656,8 +1663,8 @@
                 this.minY = Infinity;
                 this.maxY = -Infinity;
                 // Optional hook fired on every setChar. When set (animated mode),
-                // the app uses it to light one DOM cell instead of re-rendering
-                // the whole grid each tick. Null in instant / pre-pass grids.
+                // the app uses it to repaint one LED instead of the whole tree
+                // each tick. Null in instant / pre-pass grids.
                 this.renderHook = null;
                 // Optional (x, y, color) => color applied to foliage cells, set by
                 // leaf shading. Null leaves the drawn colors alone ("scattered").
@@ -1694,43 +1701,11 @@
                 return this.cells.get(this.getKey(Math.round(x), Math.round(y))) || null;
             }
 
-            render(showUnlit, bounds) {
-                if (this.cells.size === 0) return '';
-
-                // Use provided fixed bounds (for stable animation) or live bounds
-                const minX = bounds ? bounds.minX : this.minX;
-                const maxX = bounds ? bounds.maxX : this.maxX;
-                const minY = bounds ? bounds.minY : this.minY;
-                const maxY = bounds ? bounds.maxY : this.maxY;
-
-                // Build lookup of all lit cell positions for unlit fill
-                const litSet = this.cells;
-
-                let html = '';
-                for (let y = maxY; y >= minY; y--) {
-                    for (let x = minX; x <= maxX; x++) {
-                        const cell = litSet.get(this.getKey(x, y));
-                        if (cell && !cell.isUnlit) {
-                            // Lit LED
-                            const shadow = buildGlowStyle(cell.color, cell.glowKey);
-                            html += `<span style="color:${cell.color};text-shadow:${shadow}">${LED_DOT}</span>`;
-                        } else if (showUnlit) {
-                            // Unlit LED dot - always shown if panel mode on
-                            html += `<span style="color:${UNLIT_COLOR}">${UNLIT_DOT}</span>`;
-                        } else {
-                            html += ' ';
-                        }
-                    }
-                    if (y > minY) html += '\n';
-                }
-                return html;
-            }
-
             getWidth()  { return this.maxX - this.minX + 1; }
             getHeight() { return this.maxY - this.minY + 1; }
         }
 
-        // Build CSS text-shadow glow string from a color and glow level key
+        // Build a CSS text-shadow style glow string (used by PNG/SVG export) from a color and glow level key
         function buildGlowStyle(color, glowKey) {
             const g = GLOW[glowKey] || GLOW.leaf_medium;
             // Parse rgb from color string
@@ -3966,8 +3941,8 @@
 
         // ============================================
         // Lite mode (?lite=1) — canvas renderer for low-power devices (Pi Zero 2 W)
-        // The tree is drawn onto a <canvas> at an integer dot pitch instead of as
-        // thousands of text-shadowed DOM spans. Grid generation is unchanged, so any
+        // The tree is drawn at an integer dot pitch with one cheap bloom pass instead
+        // of a glow per LED. Grid generation is unchanged, so any
         // seed/settings render the identical tree as in the full app.
         // ============================================
         const LITE_MARGIN_FRAC   = 0.03;    // screen margin as a fraction of the short side
@@ -3981,6 +3956,282 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
         const LITE_DEFAULT_SECS  = 300;     // default auto-advance interval
         const LITE_ANIM_SECONDS  = 8;       // duration of the optional grow animation (?liteanim=1)
         const LITE_BG = { 'dark-grey': '#131316', 'black': '#000000', 'white': '#f5f5f5', 'parchment': '#e8dbb0' };
+
+        // ============================================
+        // Tree Canvas — the main display
+        // Draws the LED grid on one <canvas>, matching how a browser draws glowing text:
+        // each LED is the font's dot glyph over two blurred copies of itself, painted
+        // row by row so later LEDs' glow falls on earlier ones.
+        //
+        // All three layers of an LED share one color and differ only in opacity, so an
+        // LED is a single opacity mask (one per GLOW level) filled with its color. The
+        // masks are drawn once per scale; LEDs are then tinted in batches on a scratch
+        // canvas, which avoids a slow live blur for every LED.
+        // ============================================
+        const CANVAS_BLEED      = 32;                 // CSS px of overhang for glow
+        const CANVAS_MAX_PIXELS = 16 * 1024 * 1024;   // iOS Safari's per-canvas limit
+        const CANVAS_FULL_PAINT = 200;                // changed LEDs per frame before repainting everything
+
+        class TreeCanvas {
+            constructor(host) {
+                this.host   = host;
+                this.canvas = document.createElement('canvas');
+                this.canvas.setAttribute('role', 'img');
+                this.canvas.setAttribute('aria-label', 'Bonsai tree');
+                host.appendChild(this.canvas);
+                this.ctx     = this.canvas.getContext('2d');
+                this.scratch = document.createElement('canvas');
+                this.grid    = null;
+                this.zoom    = 1;           // on-screen scale, so the bitmap stays sharp
+                this.dirty   = new Set();
+                this.frame   = 0;
+            }
+
+            // Display `grid` within `bounds`. The grid stays live: change a cell, then
+            // call touch() to repaint it.
+            show(grid, bounds, showUnlit) {
+                this.grid      = grid;
+                this.bounds    = { minX: bounds.minX, maxX: bounds.maxX, minY: bounds.minY, maxY: bounds.maxY };
+                this.showUnlit = showUnlit;
+                this.cols      = bounds.maxX - bounds.minX + 1;
+                this.rows      = bounds.maxY - bounds.minY + 1;
+                this.layout();
+            }
+
+            setUnlit(showUnlit) {
+                this.showUnlit = showUnlit;
+                if (this.grid) this.paintAll();
+            }
+
+            setZoom(zoom) {
+                const changed = zoom !== this.zoom;
+                this.zoom = zoom;
+                if (!this.grid) return;
+                if (changed) this.layout();
+                else if (this.align()) this.paintAll();
+            }
+
+            // Re-measure after a window resize (font size and pixel ratio can change).
+            refresh() {
+                if (!this.grid) return;
+                const f = this.font, now = this.measureFont();
+                if (now.size !== f.size || (window.devicePixelRatio || 1) !== this.dpr) this.layout();
+                else if (this.align()) this.paintAll();
+            }
+
+            // Mark one cell for repaint on the next frame.
+            touch(x, y) {
+                this.dirty.add((this.bounds.maxY - y) * this.cols + (x - this.bounds.minX));
+                if (!this.frame) this.frame = requestAnimationFrame(() => this.flush());
+            }
+
+            // The page's own text metrics: column pitch, row height and baseline.
+            measureFont() {
+                const css   = getComputedStyle(this.host.parentElement);
+                const probe = document.createElement('div');
+                probe.style.cssText = 'position:absolute;top:0;left:0;visibility:hidden;white-space:pre';
+                probe.style.fontFamily    = css.fontFamily;
+                probe.style.fontSize      = css.fontSize;
+                probe.style.lineHeight    = css.lineHeight;
+                probe.style.letterSpacing = css.letterSpacing;
+                probe.innerHTML = `<span>${LED_DOT.repeat(100)}</span><i style="display:inline-block"></i>`;
+                document.body.appendChild(probe);
+                const box = probe.getBoundingClientRect();
+                const font = {
+                    family:   css.fontFamily,
+                    size:     parseFloat(css.fontSize),
+                    pitch:    probe.firstChild.getBoundingClientRect().width / 100,
+                    row:      box.height,
+                    baseline: probe.lastChild.getBoundingClientRect().bottom - box.top,
+                };
+                probe.remove();
+                return font;
+            }
+
+            layout() {
+                const f = this.font = this.measureFont();
+                const w = this.cols * f.pitch, h = this.rows * f.row;
+                this.host.style.width  = `${w}px`;
+                this.host.style.height = `${h}px`;
+
+                const cssW = w + 2 * CANVAS_BLEED, cssH = h + 2 * CANVAS_BLEED;
+                this.dpr   = window.devicePixelRatio || 1;
+                this.scale = Math.min(this.dpr * this.zoom, Math.sqrt(CANVAS_MAX_PIXELS / (cssW * cssH)));
+                const cv = this.canvas, k = this.scale;
+                cv.width  = Math.floor(cssW * k);
+                cv.height = Math.floor(cssH * k);
+                cv.style.width  = `${cv.width / k}px`;
+                cv.style.height = `${cv.height / k}px`;
+                this.align();
+
+                this.masks = new Map();
+                this.reach = Math.max(...Object.values(GLOW).map(g => this.blurReach(g)));
+                this.paintAll();
+            }
+
+            // Centering can leave the canvas between screen pixels, where the browser would
+            // resample (soften) it. Move it back onto whole pixels and draw with the
+            // fraction added instead. Returns true if the drawing origin changed.
+            align() {
+                const cv = this.canvas, k = this.scale, before = `${this.originX},${this.originY}`;
+                cv.style.left = cv.style.top = `${-CANVAS_BLEED}px`;
+                const box  = cv.getBoundingClientRect();
+                const frac = v => Math.round((v * this.dpr - Math.floor(v * this.dpr)) * 100) / 100;
+                // A bitmap capped by CANVAS_MAX_PIXELS is stretched anyway
+                const exact = Math.abs(k - this.dpr * this.zoom) < 1e-6;
+                const fx = exact ? frac(box.left) : 0, fy = exact ? frac(box.top) : 0;
+                cv.style.left = `${-CANVAS_BLEED - fx / k}px`;
+                cv.style.top  = `${-CANVAS_BLEED - fy / k}px`;
+                this.originX = CANVAS_BLEED * k + fx;
+                this.originY = CANVAS_BLEED * k + fy;
+                return before !== `${this.originX},${this.originY}`;
+            }
+
+            // How far a glow extends from its LED, in bitmap px (three standard deviations).
+            blurReach(g) { return Math.ceil(1.5 * Math.max(g.blur1, g.blur2) * this.scale) + 1; }
+
+            // Opacity mask for a glow level (null = unlit dot), stored inverted: tinting
+            // erases the inverse from a solid block of color. Glyphs sit at quarter-pixel
+            // steps horizontally, as browser text does.
+            mask(glowKey, step) {
+                const id = `${glowKey}/${step}`;
+                if (this.masks.has(id)) return this.masks.get(id);
+                const g = glowKey && (GLOW[glowKey] || GLOW.leaf_medium);
+                const k = this.scale, f = this.font, pad = g ? this.blurReach(g) : 1;
+                const w = Math.ceil(f.pitch * k) + 2 * pad + 1, h = Math.ceil(f.row * k) + 2 * pad;
+                const make = () => {
+                    const c = document.createElement('canvas');
+                    c.width = w; c.height = h;
+                    return [c, c.getContext('2d')];
+                };
+                const [shape, c] = make();
+                c.font = `${f.size * k}px ${f.family}`;
+                c.textBaseline = 'alphabetic';
+                const x = pad + step / 4, y = pad + Math.round(f.baseline * k);
+                const glyph = g ? LED_DOT : UNLIT_DOT;
+                if (g) {
+                    // Draw off-canvas so only the shadow lands on it
+                    c.shadowOffsetX = w * 2;
+                    for (const [blur, alpha] of [[g.blur2, g.alpha2], [g.blur1, 1]]) {
+                        c.shadowBlur  = blur * k;
+                        c.shadowColor = `rgba(0,0,0,${alpha})`;
+                        c.fillText(glyph, x - w * 2, y);
+                    }
+                    c.shadowColor = 'transparent';
+                }
+                c.fillText(glyph, x, y);
+
+                const [inverse, ic] = make();
+                ic.fillRect(0, 0, w, h);
+                ic.globalCompositeOperation = 'destination-out';
+                ic.drawImage(shape, 0, 0);
+                const mask = { image: inverse, w, h, pad };
+                this.masks.set(id, mask);
+                return mask;
+            }
+
+            paintAll() {
+                cancelAnimationFrame(this.frame);
+                this.frame = 0;
+                this.dirty.clear();
+                this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                const cells = [];
+                for (let i = 0; i < this.rows * this.cols; i++) cells.push(i);
+                this.paint(cells);
+            }
+
+            // Repaint what touch() marked: clear the area each changed LED's glow covers,
+            // then redraw every LED that reaches into it.
+            flush() {
+                cancelAnimationFrame(this.frame);
+                this.frame = 0;
+                if (!this.dirty.size) return;
+                if (this.dirty.size > CANVAS_FULL_PAINT) { this.paintAll(); return; }
+
+                const k = this.scale, f = this.font, ctx = this.ctx, R = this.reach;
+                const dx = Math.ceil(2 * R / (f.pitch * k)) + 1, dy = Math.ceil(2 * R / (f.row * k)) + 1;
+                const near = new Set();
+                ctx.save();
+                ctx.beginPath();
+                for (const i of this.dirty) {
+                    const col = i % this.cols, row = (i - col) / this.cols;
+                    ctx.rect(Math.floor(this.originX + col * f.pitch * k) - R, this.rowTop(row) - R,
+                             Math.ceil(f.pitch * k) + 1 + 2 * R, Math.ceil(f.row * k) + 2 * R);
+                    for (let y = Math.max(0, row - dy); y <= Math.min(this.rows - 1, row + dy); y++) {
+                        for (let x = Math.max(0, col - dx); x <= Math.min(this.cols - 1, col + dx); x++) {
+                            near.add(y * this.cols + x);
+                        }
+                    }
+                }
+                this.dirty.clear();
+                ctx.clip();
+                ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                this.paint([...near].sort((a, b) => a - b));
+                ctx.restore();
+            }
+
+            // Top of a row in bitmap px, placed so its text baseline is on a whole pixel.
+            rowTop(row) {
+                const f = this.font, k = this.scale;
+                return Math.round(this.originY + (row * f.row + f.baseline) * k) - Math.round(f.baseline * k);
+            }
+
+            // Draw the given cells (indices in row order) onto the canvas.
+            paint(indices) {
+                const { minX, maxY } = this.bounds;
+                const k = this.scale, f = this.font, sc = this.scratch;
+                const slotH = Math.ceil(f.row * k) + 2 * this.reach;
+                const slotW = Math.ceil(f.pitch * k) + 2 * this.reach + 1;
+                const size  = Math.max(1024, slotW, slotH);
+                if (sc.width !== size) sc.width = sc.height = size;
+                const c = sc.getContext('2d');
+
+                let batch = [], x = 0, y = 0;
+                const flushBatch = () => {
+                    c.globalCompositeOperation = 'copy';
+                    c.fillStyle = 'transparent';
+                    c.fillRect(0, 0, size, size);
+                    c.globalCompositeOperation = 'source-over';
+                    for (const b of batch) { c.fillStyle = b.color; c.fillRect(b.x, b.y, b.m.w, b.m.h); }
+                    c.globalCompositeOperation = 'destination-out';
+                    for (const b of batch) c.drawImage(b.m.image, b.x, b.y);
+                    for (const b of batch) this.ctx.drawImage(sc, b.x, b.y, b.m.w, b.m.h, b.dx, b.dy, b.m.w, b.m.h);
+                    batch = []; x = 0; y = 0;
+                };
+
+                for (const i of indices) {
+                    const col = i % this.cols, row = (i - col) / this.cols;
+                    const cell = this.grid.cells.get(`${minX + col},${maxY - row}`);
+                    if (!cell && !this.showUnlit) continue;
+                    const left = Math.round((this.originX + col * f.pitch * k) * 4);
+                    const m = this.mask(cell ? cell.glowKey : null, left & 3);
+                    if (x + m.w > size) { x = 0; y += slotH; }
+                    if (y + slotH > size) flushBatch();
+                    batch.push({ m, x, y, color: cell ? cell.color : UNLIT_COLOR,
+                                 dx: (left >> 2) - m.pad, dy: this.rowTop(row) - m.pad });
+                    x += m.w;
+                }
+                if (batch.length) flushBatch();
+            }
+
+            // The displayed grid as rows of { char, color, shadow }, for PNG/SVG export.
+            exportRows() {
+                const rows = [];
+                if (!this.grid) return rows;
+                const { minX, maxX, minY, maxY } = this.bounds;
+                for (let y = maxY; y >= minY; y--) {
+                    const cols = [];
+                    for (let x = minX; x <= maxX; x++) {
+                        const cell = this.grid.getCell(x, y);
+                        cols.push(cell ? { char: LED_DOT, color: cell.color, shadow: buildGlowStyle(cell.color, cell.glowKey) }
+                                : this.showUnlit ? { char: UNLIT_DOT, color: UNLIT_COLOR, shadow: null }
+                                : { char: ' ', color: null, shadow: null });
+                    }
+                    rows.push(cols);
+                }
+                return rows;
+            }
+        }
 
         // ============================================
         // Hardcoded defaults (for the Defaults button)
@@ -4001,7 +4252,7 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
         // ============================================
         class LEDBonsai {
             constructor() {
-                this.canvas         = document.getElementById('tree-canvas');
+                this.treeCanvas     = new TreeCanvas(document.getElementById('tree-canvas'));
                 this.display        = document.getElementById('tree-display');
                 this.generateBtn    = document.getElementById('generate-btn');
                 this.stopBtn        = document.getElementById('stop-btn');
@@ -4032,13 +4283,6 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                 // Pause state (used by pause button in focus mode)
                 this.isPaused              = false;
                 this.pausedRemainingMs     = null;  // remaining screensaver countdown when paused
-
-                // Last rendered grid — used to re-render when display options (e.g. unlit panel) change
-                this.lastGrid       = null;
-                this.lastGridBounds = null;
-
-                // Incremental-render cell map (animated mode): "x,y" → <span> element
-                this.cellSpans      = null;
 
                 // Set by loadFromUrl when focus=1 is in the URL; consumed after first generate()
                 this.pendingFocusMode = false;
@@ -4672,7 +4916,17 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
             setZoom(level) {
                 this.zoomLevel = Math.max(this.minZoom, Math.min(this.maxZoom, level));
                 this.zoomLevelSpan.textContent = this.zoomLevel;
+                this.applyZoom();
+            }
+
+            // Scale the display to the zoom level (outside focus mode). The bitmap is
+            // redrawn at the new scale once zooming settles; until then it is stretched.
+            applyZoom() {
                 this.display.style.transform = `scale(${this.zoomLevel / 100})`;
+                clearTimeout(this.zoomTimer);
+                this.zoomTimer = setTimeout(() => {
+                    if (!document.body.classList.contains('focus-mode')) this.treeCanvas.setZoom(this.zoomLevel / 100);
+                }, 120);   // after the CSS zoom transition, so align() sees the final position
             }
 
             // In focus mode: scale the tree to fill the viewport with a small margin,
@@ -4746,58 +5000,7 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                 const ty       = (vpH - scaledH) / 2;
 
                 this.display.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
-            }
-
-            // ── Incremental render (animated mode) ───────────────────────────
-            // Build a fixed grid of DOM cells spanning `bounds`. Every cell that
-            // will eventually be lit (known from the instant pre-pass `boundsGrid`)
-            // gets an addressable <span>, stored in this.cellSpans keyed "x,y".
-            // Cells that stay dark are emitted as bare spaces, or as static
-            // unlit-dot spans when the panel option is on. Building this once and
-            // mutating cells in place replaces the old approach of re-serializing
-            // the entire bounding box to innerHTML on every animation tick.
-            buildCellGrid(bounds, showUnlit, boundsGrid) {
-                const { minX, maxX, minY, maxY } = bounds;
-                this.cellSpans = new Map();
-                const spanKeys = [];   // key for every emitted <span>, in document order
-                let html = '';
-                for (let y = maxY; y >= minY; y--) {
-                    for (let x = minX; x <= maxX; x++) {
-                        const key   = `${x},${y}`;
-                        const isLit = boundsGrid.cells.has(key);
-                        if (showUnlit) {
-                            // Every cell is a span; lit-to-be cells start as unlit dots.
-                            html += `<span style="color:${UNLIT_COLOR}">${UNLIT_DOT}</span>`;
-                            spanKeys.push(key);
-                        } else if (isLit) {
-                            // Addressable placeholder, one column wide, initially blank.
-                            html += `<span> </span>`;
-                            spanKeys.push(key);
-                        } else {
-                            html += ' ';
-                        }
-                    }
-                    if (y > minY) html += '\n';
-                }
-                this.canvas.innerHTML = html;
-
-                // querySelectorAll returns spans in document order, matching spanKeys.
-                // Keep refs only for cells that will actually be lit.
-                const spans = this.canvas.querySelectorAll('span');
-                for (let i = 0; i < spanKeys.length; i++) {
-                    if (boundsGrid.cells.has(spanKeys[i])) {
-                        this.cellSpans.set(spanKeys[i], spans[i]);
-                    }
-                }
-            }
-
-            // Turn a single grid cell into a lit LED. The style string is
-            // byte-identical to Grid.render()'s output so PNG/SVG export parsing
-            // (which walks the rendered DOM) is unaffected.
-            applyCellSpan(span, cell) {
-                span.textContent = LED_DOT;
-                span.setAttribute('style',
-                    `color:${cell.color};text-shadow:${buildGlowStyle(cell.color, cell.glowKey)}`);
+                this.treeCanvas.setZoom(scale);
             }
 
             bindControls() {
@@ -4851,7 +5054,7 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                         this.startFocusIdleTimer();
                     } else {
                         this.clearFocusIdleTimer();
-                        this.display.style.transform = `scale(${this.zoomLevel / 100})`;
+                        this.applyZoom();
                     }
                 });
 
@@ -4945,7 +5148,11 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                 }, { passive: true });
 
                 // Re-fit on window resize while in focus mode
-                window.addEventListener('resize', () => this.fitToViewport());
+                window.addEventListener('resize', () => {
+                    if (this.lite) return;
+                    this.treeCanvas.refresh();
+                    this.fitToViewport();
+                });
 
                 document.addEventListener('mousemove', () => this.resetFocusIdleTimer());
 
@@ -4965,7 +5172,7 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                     if (e.key === 'Escape' && document.body.classList.contains('focus-mode')) {
                         document.body.classList.remove('focus-mode');
                         this.focusBtn.title = 'Focus mode (hide controls)';
-                        this.display.style.transform = `scale(${this.zoomLevel / 100})`;
+                        this.applyZoom();
                         this.clearFocusIdleTimer();
                     }
                     // Space in focus mode toggles pause; otherwise generates (when not in an input)
@@ -5059,10 +5266,7 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
 
                 // Unlit panel toggle — re-render the current grid immediately without regenerating
                 document.getElementById('unlit-panel').addEventListener('change', () => {
-                    if (this.lastGrid) {
-                        const showUnlit = document.getElementById('unlit-panel').checked;
-                        this.canvas.innerHTML = this.lastGrid.render(showUnlit, this.lastGridBounds || undefined);
-                    }
+                    this.treeCanvas.setUnlit(document.getElementById('unlit-panel').checked);
                 });
 
                 // Canvas background color selector
@@ -5586,7 +5790,6 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
 
                 try {
                     const treeDisplayEl = document.getElementById('tree-display');
-                    const canvasEl      = document.getElementById('tree-canvas');
 
                     // Measure actual rendered font metrics from the live element
                     const style      = window.getComputedStyle(treeDisplayEl);
@@ -5597,41 +5800,7 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                     const charWidth     = fontSize * 0.6 + letterSpacing; // approx monospace char width + spacing
                     const paddingPx     = parseFloat(style.paddingLeft) || 32;
 
-                    // Parse the rendered HTML to extract dots and their styles
-                    // We read the current innerHTML which is the fully rendered tree
-                    const html    = canvasEl.innerHTML;
-                    const parser  = new DOMParser();
-                    const doc     = parser.parseFromString(`<div>${html}</div>`, 'text/html');
-                    const root    = doc.body.firstChild;
-
-                    // Walk the rendered nodes to collect { char, color, shadow } per position
-                    // The HTML is newline-separated rows of <span> and plain text chars
-                    const rawText = root.innerHTML;
-
-                    // Split into rows by newline
-                    const rowHtmls = rawText.split('\n');
-                    const rows = rowHtmls.map(rowHtml => {
-                        const rowDoc  = parser.parseFromString(`<div>${rowHtml}</div>`, 'text/html');
-                        const rowRoot = rowDoc.body.firstChild;
-                        const cols = [];
-                        rowRoot.childNodes.forEach(node => {
-                            if (node.nodeType === Node.TEXT_NODE) {
-                                for (const ch of node.textContent) {
-                                    cols.push({ char: ch, color: null, shadow: null });
-                                }
-                            } else if (node.nodeType === Node.ELEMENT_NODE) {
-                                const s = node.getAttribute('style') || '';
-                                const colorMatch  = s.match(/color:([^;]+)/);
-                                const shadowMatch = s.match(/text-shadow:([^"]+?)(?:;|$)/);
-                                const color  = colorMatch  ? colorMatch[1].trim()  : null;
-                                const shadow = shadowMatch ? shadowMatch[1].trim() : null;
-                                for (const ch of node.textContent) {
-                                    cols.push({ char: ch, color, shadow });
-                                }
-                            }
-                        });
-                        return cols;
-                    });
+                    const rows = this.treeCanvas.exportRows();
 
                     const numRows = rows.length;
                     const numCols = rows.reduce((m, r) => Math.max(m, r.length), 0);
@@ -5735,7 +5904,6 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
 
                 try {
                     const treeDisplayEl = document.getElementById('tree-display');
-                    const canvasEl      = document.getElementById('tree-canvas');
 
                     const style         = window.getComputedStyle(treeDisplayEl);
                     const fontSize      = parseFloat(style.fontSize);
@@ -5745,36 +5913,7 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                     const paddingPx     = parseFloat(style.paddingLeft) || 32;
                     const dotRadius     = fontSize * 0.35;
 
-                    // Parse grid rows from rendered innerHTML (same as PNG path)
-                    const html    = canvasEl.innerHTML;
-                    const parser  = new DOMParser();
-                    const doc     = parser.parseFromString(`<div>${html}</div>`, 'text/html');
-                    const root    = doc.body.firstChild;
-                    const rawText = root.innerHTML;
-
-                    const rowHtmls = rawText.split('\n');
-                    const rows = rowHtmls.map(rowHtml => {
-                        const rowDoc  = parser.parseFromString(`<div>${rowHtml}</div>`, 'text/html');
-                        const rowRoot = rowDoc.body.firstChild;
-                        const cols = [];
-                        rowRoot.childNodes.forEach(node => {
-                            if (node.nodeType === Node.TEXT_NODE) {
-                                for (const ch of node.textContent) cols.push({ char: ch, color: null, shadow: null });
-                            } else if (node.nodeType === Node.ELEMENT_NODE) {
-                                const s = node.getAttribute('style') || '';
-                                const colorMatch  = s.match(/color:([^;]+)/);
-                                const shadowMatch = s.match(/text-shadow:([^"]+?)(?:;|$)/);
-                                for (const ch of node.textContent) {
-                                    cols.push({
-                                        char:   ch,
-                                        color:  colorMatch  ? colorMatch[1].trim()  : null,
-                                        shadow: shadowMatch ? shadowMatch[1].trim() : null,
-                                    });
-                                }
-                            }
-                        });
-                        return cols;
-                    });
+                    const rows = this.treeCanvas.exportRows();
 
                     const numRows  = rows.length;
                     const numCols  = rows.reduce((m, r) => Math.max(m, r.length), 0);
@@ -5987,47 +6126,21 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
 
                 if (this.lite) {
                     grid.renderHook = null;
-                    this.lastGrid = grid;
-                    this.lastGridBounds = null;
                     this.renderLite(grid, options, liteLog);
                 } else if (options.instant) {
-                    this.lastGrid = grid;
-                    this.lastGridBounds = null;
-                    this.canvas.innerHTML = grid.render(showUnlit);
+                    this.treeCanvas.show(grid, grid, showUnlit);
                     this.fitToViewport();
                 } else {
                     this.generateBtn.disabled = true;
                     this.stopBtn.disabled     = false;
 
-                    // The pre-pass gives fixed dimensions, so the canvas doesn't jump as
-                    // cells are revealed during animation.
-                    const boundsGrid = prepass;
-                    const finalBounds = {
-                        minX: boundsGrid.minX, maxX: boundsGrid.maxX,
-                        minY: boundsGrid.minY, maxY: boundsGrid.maxY,
-                    };
-
-                    // Build a fixed grid of addressable DOM cells (one <span> per
-                    // to-be-lit cell, known from the instant pre-pass in boundsGrid).
-                    // The animation then lights cells individually via grid.renderHook
-                    // instead of re-serializing the entire bounding box every tick.
-                    // This also locks in the correct dimensions immediately, so
-                    // fitToViewport() measures the real DOM size with no end-of-run snap.
-                    this.buildCellGrid(finalBounds, showUnlit, boundsGrid);
-
-                    // Paint any cells already set synchronously during draw() — the pot
-                    // and tree base are drawn before the animation queue runs.
-                    for (const [key, cell] of grid.cells) {
-                        const span = this.cellSpans.get(key);
-                        if (span) this.applyCellSpan(span, cell);
-                    }
-
-                    // Light each cell as its queued draw action runs. The stale-genId
-                    // guard stops a superseded generation from painting stray cells.
-                    grid.renderHook = (x, y, cell) => {
-                        if (genId !== this.animQueue.generationId) return;
-                        const span = this.cellSpans.get(`${x},${y}`);
-                        if (span) this.applyCellSpan(span, cell);
+                    // The pre-pass gives the final bounds, so the canvas has its full size
+                    // from the start and nothing jumps as LEDs appear. The pot and tree
+                    // base are already in the grid; the rest light up as queued draws run.
+                    // The genId guard stops a superseded generation painting stray LEDs.
+                    this.treeCanvas.show(grid, prepass, showUnlit);
+                    grid.renderHook = (x, y) => {
+                        if (genId === this.animQueue.generationId) this.treeCanvas.touch(x, y);
                     };
 
                     requestAnimationFrame(() => this.fitToViewport());
@@ -6052,15 +6165,14 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
 
                     batchSize = Math.ceil(batchSize * Math.max(1, this.animQueue.queue.length / ANIM_FULL_DETAIL_DOTS));
 
-                    // The renderHook paints cells incrementally, so the per-tick
-                    // callback no longer re-renders the whole grid.
+                    // The renderHook repaints LEDs as they change, so there is
+                    // nothing to do per tick.
                     await this.animQueue.run(delay, batchSize, () => {}, genId);
 
                     grid.renderHook = null;
 
                     if (genId === this.animQueue.generationId) {
-                        this.lastGrid = grid;
-                        this.lastGridBounds = finalBounds;
+                        this.treeCanvas.flush();
                         this.generateBtn.disabled = false;
                         this.stopBtn.disabled     = true;
                     }

@@ -1,5 +1,5 @@
 # LEDBonsai — Documentation
-**Version 1.40**
+**Version 1.41**
 
 LEDBonsai is a single-file, self-contained HTML application that generates procedural bonsai trees rendered as glowing LED dot-matrix displays. Trees are deterministic — any tree can be exactly reproduced from its seed and settings. No server, no dependencies, no installation required.
 
@@ -37,7 +37,7 @@ Open `ledbonsai.html` in any modern web browser. A tree generates automatically 
 
 | Control | Description |
 |---|---|
-| **Glow intensity** | Toggles the CSS text-shadow glow effect on all lit LEDs. |
+| **Glow intensity** | Varies the glow with foliage density and branch thickness. |
 | **Show fruit** | Toggles fruit / flower clusters (berries, blossoms, cones, catkins, or snow depending on palette). |
 | **Unlit panel** | Shows dimly visible unlit LED dots in the background, simulating a real LED matrix panel. Off by default. |
 | **Canvas background** | Sets the background color behind the tree: Dark grey, Black (default), White, or Old parchment. |
@@ -319,7 +319,7 @@ Add `lite=1` to the URL to run LEDBonsai as a canvas-only ambient display, built
 ledbonsai.html?lite=1
 ```
 
-- **Canvas renderer** — the tree is drawn on a single `<canvas>` at an integer pixel pitch (square LEDs) instead of thousands of text-shadowed DOM elements. Memory use is one bitmap, dots are pixel-exact, and the look doesn't depend on installed fonts.
+- **Canvas renderer** — the tree is drawn on a single `<canvas>` at an integer pixel pitch (square LEDs) with a cheaper glow than the full app. Memory use is one bitmap, dots are pixel-exact, and the look doesn't depend on installed fonts.
 - **Same trees** — generation is unchanged, so any seed and settings (including share URLs from the full app) draw the identical tree. Only the Layers value is clamped, to keep the estimated dot count under a generation-friendly limit.
 - **Glow** — when *Vary glow by density* is on (default), a cheap bloom (downscaled copies blended back) replaces per-LED text shadows. It costs a few blits regardless of LED count.
 - **Auto-advance + discovery** — lite mode implies unattended display: auto-advance defaults to 300 s, each new tree is the best of `discoverbatch` candidates (default 12), and the controls are hidden. Candidates too large to stay legible (below 4 px per LED) are penalized, and trees that fill more of the panel get a small bonus.
@@ -342,6 +342,7 @@ chromium --kiosk "http://your-host/ledbonsai.html?lite=1"
 
 | Version | Changes |
 |---|---|
+| **1.41** | The main display is now drawn on a canvas instead of thousands of text elements; no intended visual change. Groundwork for ambient motion |
 | **1.40** | Added Cloud Pads and Windswept tree types; discovery now credits leaning trunks and compares each tree with its own type, so it shows a balanced mix |
 | **1.39** | Added Leaf Shading (gradient, clustered, lit from above; `shade` parameter) and eight palettes: Aurora, Deep-Sea Coral, Flowering Plum, Ginkgo, Handheld Green, Sumi Ink, Synthwave, Ukiyo-e |
 | **1.38** | Fixed the layer limit cutting animated Classic and Cascade trees to 9 layers, and share links from Instant mode opening as a different tree; dense trees now grow in the same time as medium ones; palettes and tree types each defined in one place |

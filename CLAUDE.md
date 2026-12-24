@@ -75,8 +75,15 @@ There are no versioned files (e.g. `ledbonsai-v1_22.html`). Git history is the v
 - **Every new user-facing setting must also be added as a URL parameter** so shared links remain complete.
 - Existing parameters: `seed`, `type`, `layers`, `len`, `angle`, `leaf`, `palette`, `shade`, `mono`, `potcolor`, `potsize`, `glow`, `fruit`, `unlit`, `canbg`, `screensaver`, `ssinterval`, `focus`, `discover`, `discoverbatch`, `hidectrl`, `lite`, `liteanim`.
 
+### Display (`TreeCanvas`)
+- The main app draws on one `<canvas>`. `TreeCanvas.show()` displays a grid; `touch(x, y)` repaints one changed LED on the next frame; `setZoom()` redraws at the on-screen scale so dots stay sharp.
+- It reproduces browser text rendering on purpose: the font's dot glyph over two blurred copies, painted row by row. Partial and full repaints must give the same pixels.
+- `align()` keeps the bitmap on whole screen pixels. Call `setZoom()` after changing the display's transform, or the tree softens.
+- PNG and SVG export read the displayed grid through `exportRows()`, not the canvas.
+- Lite mode has its own renderer and doesn't use `TreeCanvas`.
+
 ### Lite Mode (`?lite=1`)
-- A canvas-only renderer for low-power displays (Pi Zero 2 W, 720×720). Same file, same tree classes, same seeds — only rendering and scheduling differ.
+- A separate, cheaper canvas renderer for low-power displays (Pi Zero 2 W, 720×720). Same file, same tree classes, same seeds — only rendering and scheduling differ.
 - Branches live in `LEDBonsai`: `initLite`, `renderLite`, `liteDraw`, `liteAnimate`, `layerLimit`, and `lite` checks in `generate()`, `discoverTree()`, `scheduleNextTree()`, `loadFromUrl()`, `buildShareUrl()`. Tuning constants are the `LITE_*` block.
 - Keep generation code free of lite-specific behavior; do not fork the file.
 
