@@ -1,5 +1,5 @@
 # LEDBonsai — Documentation
-**Version 1.41**
+**Version 1.42**
 
 LEDBonsai is a single-file, self-contained HTML application that generates procedural bonsai trees rendered as glowing LED dot-matrix displays. Trees are deterministic — any tree can be exactly reproduced from its seed and settings. No server, no dependencies, no installation required.
 
@@ -14,6 +14,7 @@ Open `ledbonsai.html` in any modern web browser. A tree generates automatically 
 - **🎲** (next to the seed field) — shuffle the seed and generate.
 - **🎰** — randomize all settings (tree type, palette, structure sliders, and seed) before generating.
 - **🔭** — seed discovery: scan a batch of random trees and show the highest-scoring one (see [Seed Discovery](#seed-discovery)).
+- **📅 Tree of the Day** — show today's tree (see [Tree of the Day](#tree-of-the-day)).
 - **↺** — restore the default settings.
 
 ---
@@ -73,6 +74,15 @@ Seed discovery silently generates a batch of random trees, scores each one (read
 | **🔭 button** | — | — | Scan a batch immediately and display the best tree found. Also bound to the **D** key in focus mode. |
 | **Discover mode** | On/Off | Off | When auto-advance is on, each interval shows a freshly discovered best tree instead of a purely random one. Only visible while auto-advance is enabled. |
 | **Candidates** | 5 – 50 | 20 | Number of trees scanned per discovery pass. Higher values search harder but take longer. |
+
+### Tree of the Day
+
+**📅 Tree of the Day** shows a tree chosen by today's date: type, palette, shading, shape and pot. Everyone running the same version sees the same tree on the same date, in the full app and in lite mode. It is the best of ten candidates drawn from the date, and it changes at midnight local time.
+
+- To open on today's tree, bookmark `ledbonsai.html?daily=1`. An open page doesn't change by itself at midnight.
+- The Share link describes the exact tree on screen, so it still shows that tree tomorrow.
+- It relies on the device's clock, so an offline device without a battery-backed clock (such as a Raspberry Pi) may show another day's tree.
+- A new version that adds tree types or palettes can change which tree a date gives. Share links and pins are not affected.
 
 ---
 
@@ -178,6 +188,7 @@ Click the 📋 button to copy the URL to the clipboard.
 | `discover` | Discover mode on/off (`1`/`0`) |
 | `discoverbatch` | Number of candidates scanned per discovery pass |
 | `hidectrl` | Permanently hide focus-mode controls for kiosk use (`1`/`0`) |
+| `daily` | Open on the tree of the day (`1`); overrides the other tree settings |
 | `lite` | Lite mode on/off (`1`). Canvas-only ambient display for low-power devices (see [Lite Mode](#lite-mode-low-power-displays)) |
 | `liteanim` | Lite mode only: replay the tree growing on the canvas (`1`) |
 
@@ -342,6 +353,7 @@ chromium --kiosk "http://your-host/ledbonsai.html?lite=1"
 
 | Version | Changes |
 |---|---|
+| **1.42** | Added Tree of the Day: a date-seeded tree that is the same for everyone (button, and `daily=1` for bookmarks) |
 | **1.41** | The main display is now drawn on a canvas instead of thousands of text elements; no intended visual change. Groundwork for ambient motion |
 | **1.40** | Added Cloud Pads and Windswept tree types; discovery now credits leaning trunks and compares each tree with its own type, so it shows a balanced mix |
 | **1.39** | Added Leaf Shading (gradient, clustered, lit from above; `shade` parameter) and eight palettes: Aurora, Deep-Sea Coral, Flowering Plum, Ginkgo, Handheld Green, Sumi Ink, Synthwave, Ukiyo-e |

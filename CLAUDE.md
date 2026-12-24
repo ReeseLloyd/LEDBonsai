@@ -73,7 +73,7 @@ There are no versioned files (e.g. `ledbonsai-v1_22.html`). Git history is the v
 ### URL Parameter System
 - After generation, all current settings are encoded as URL query parameters for sharing.
 - **Every new user-facing setting must also be added as a URL parameter** so shared links remain complete.
-- Existing parameters: `seed`, `type`, `layers`, `len`, `angle`, `leaf`, `palette`, `shade`, `mono`, `potcolor`, `potsize`, `glow`, `fruit`, `unlit`, `canbg`, `screensaver`, `ssinterval`, `focus`, `discover`, `discoverbatch`, `hidectrl`, `lite`, `liteanim`.
+- Existing parameters: `seed`, `type`, `layers`, `len`, `angle`, `leaf`, `palette`, `shade`, `mono`, `potcolor`, `potsize`, `glow`, `fruit`, `unlit`, `canbg`, `screensaver`, `ssinterval`, `focus`, `discover`, `discoverbatch`, `hidectrl`, `lite`, `liteanim`, `daily`.
 
 ### Display (`TreeCanvas`)
 - The main app draws on one `<canvas>`. `TreeCanvas.show()` displays a grid; `touch(x, y)` repaints one changed LED on the next frame; `setZoom()` redraws at the on-screen scale so dots stay sharp.
@@ -86,6 +86,10 @@ There are no versioned files (e.g. `ledbonsai-v1_22.html`). Git history is the v
 - A separate, cheaper canvas renderer for low-power displays (Pi Zero 2 W, 720×720). Same file, same tree classes, same seeds — only rendering and scheduling differ.
 - Branches live in `LEDBonsai`: `initLite`, `renderLite`, `liteDraw`, `liteAnimate`, `layerLimit`, and `lite` checks in `generate()`, `discoverTree()`, `scheduleNextTree()`, `loadFromUrl()`, `buildShareUrl()`. Tuning constants are the `LITE_*` block.
 - Keep generation code free of lite-specific behavior; do not fork the file.
+
+### Tree of the Day (`?daily=1`)
+- `dailyOptions(date)` derives a whole tree from the calendar date. No `Math.random()`, viewer settings or locale-dependent ordering in it.
+- Adding or reordering tree types, palettes, shade modes or pots, or changing scoring, changes which tree each date gives. That's acceptable, but mention it in the version history.
 
 ### Pin System
 - Pins are saved to `localStorage` under the key `ledbonsai_pins`, capped at 50 entries.

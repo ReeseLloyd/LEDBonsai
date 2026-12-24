@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LEDBonsai v1.41</title>
+    <title>LEDBonsai v1.42</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiBmaWxsPSIjMTExMTE0Ii8+PHJlY3QgeD0iMTAiIHk9IjI2IiB3aWR0aD0iMTIiIGhlaWdodD0iMiIgcng9IjEiIGZpbGw9IiMzYTNhNGUiLz48cmVjdCB4PSIxMSIgeT0iMjgiIHdpZHRoPSIxMCIgaGVpZ2h0PSIzIiByeD0iMSIgZmlsbD0iIzJlMmUzZSIvPjxyZWN0IHg9IjE1IiB5PSIxOCIgd2lkdGg9IjIiIGhlaWdodD0iOSIgcng9IjEiIGZpbGw9IiMzZDFlMDgiLz48bGluZSB4MT0iMTUuNSIgeTE9IjIzIiB4Mj0iNyIgeTI9IjE2IiBzdHJva2U9IiMzZDFlMDgiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48bGluZSB4MT0iMTYuNSIgeTE9IjIyIiB4Mj0iMjUiIHkyPSIxNSIgc3Ryb2tlPSIjM2QxZTA4IiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGNpcmNsZSBjeD0iNiIgY3k9IjEzIiByPSI1LjUiIGZpbGw9IiNjYzIyMDAiLz48Y2lyY2xlIGN4PSIyNSIgY3k9IjEyIiByPSI1IiBmaWxsPSIjZGQ1NTAwIi8+PGNpcmNsZSBjeD0iMTUiIGN5PSI4IiByPSI2LjUiIGZpbGw9IiNmZmFhMDAiLz48L3N2Zz4=">
     <style>
         * {
@@ -1233,6 +1233,8 @@
                 <button id="discover-btn" class="btn-icon btn-secondary" title="Scan seeds and show the most interesting tree">🔭</button>
                 <button id="defaults-btn" class="btn-icon btn-secondary" title="Restore defaults">↺</button>
             </div>
+            <button id="daily-btn" class="btn-secondary pin-sidebar-btn" title="Today's tree: the same for everyone, new each day">📅 Tree of the Day</button>
+            <div id="daily-label" style="display:none;font-size:0.72rem;color:#888;text-align:center;"></div>
             <div id="discover-status" style="display:none;font-size:0.72rem;color:#555;margin-top:4px;padding:0 2px;">
                 <span id="discover-status-text"></span>
             </div>
@@ -1457,7 +1459,7 @@
                 Inspired by <a href="https://github.com/Ben-Edwards44/PyBonsai" target="_blank" rel="noopener">PyBonsai</a>
                 &amp; <a href="https://github.com/mhzawadi/homebrew-cbonsai" target="_blank" rel="noopener">cbonsai</a>
             </div>
-            <div class="credit" style="margin-top:0.35rem;font-size:0.7rem;color:#333;">v1.41</div>
+            <div class="credit" style="margin-top:0.35rem;font-size:0.7rem;color:#333;">v1.42</div>
         </aside>
 
         <main class="display-area bg-black">
@@ -1546,6 +1548,7 @@
                     <li><strong>🎲</strong> — pick a new random seed, then grow.</li>
                     <li><strong>🎰</strong> — randomize everything (type, palette, shape, seed).</li>
                     <li><strong>🔭</strong> — scan several random trees and show the most interesting one.</li>
+                    <li><strong>📅 Tree of the Day</strong> — today's tree, the same for everyone. Bookmark the page with <kbd>?daily=1</kbd> to open on it.</li>
                     <li><strong>↺</strong> — restore default settings.</li>
                 </ul>
 
@@ -3958,6 +3961,44 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
         const LITE_BG = { 'dark-grey': '#131316', 'black': '#000000', 'white': '#f5f5f5', 'parchment': '#e8dbb0' };
 
         // ============================================
+        // Tree of the Day
+        // Everything about the tree comes from the calendar date, so everyone running
+        // the same version sees the same tree on the same day. Never use Math.random(),
+        // the viewer's settings or locale-dependent ordering here.
+        // ============================================
+        const DAILY_CANDIDATES = 10;   // seeded candidates per day; the best one is shown
+
+        function dailyOptions(date) {
+            const day  = date.getFullYear() * 10000 + (date.getMonth() + 1) * 100 + date.getDate();
+            const rng  = new SeededRandom(day);
+            const types    = TREE_REGISTRY.filter(t => !t.disabled);
+            const palettes = Object.keys(COLOR_PALETTES);
+            const pots     = Object.keys(Tree.POT_COLORS);
+            let best = null, bestScore = -Infinity;
+            for (let i = 0; i < DAILY_CANDIDATES; i++) {
+                const options = {
+                    seed:      rng.randInt(1, 2147483646),
+                    treeType:  rng.choice(types).id,
+                    palette:   rng.choice(palettes),
+                    shade:     rng.choice(SHADE_MODES).id,
+                    monoColor: DEFAULTS.monoColor,
+                    layers:    rng.randInt(8, 12),
+                    startLen:  rng.randInt(15, 24),
+                    angleMean: rng.randInt(20, 65) * (Math.PI / 180),
+                    leafLen:   rng.randInt(3, 9),
+                    potColor:  rng.choice(pots),
+                    potSize:   rng.randInt(21, 29),
+                    showFruit: true, glowIntensity: true, instant: true,
+                };
+                // Lite mode's tighter limit everywhere, so both displays agree
+                options.layers = safeLayerCount(options, LITE_DOT_BUDGET).layers;
+                const score = discoveryScore(plantTree(options, new Grid()), options.treeType);
+                if (score > bestScore) { bestScore = score; best = options; }
+            }
+            return best;
+        }
+
+        // ============================================
         // Tree Canvas — the main display
         // Draws the LED grid on one <canvas>, matching how a browser draws glowing text:
         // each LED is the font's dot glyph over two blurred copies of itself, painted
@@ -4756,7 +4797,7 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                 const knownParams = ['seed','type','layers','len','angle','leaf','palette','shade',
                                      'potcolor','potsize','glow','fruit','unlit','canbg',
                                      'screensaver','ssinterval','focus','discover','discoverbatch',
-                                     'hidectrl','lite','liteanim'];
+                                     'hidectrl','lite','liteanim','daily'];
                 if (!knownParams.some(k => params.has(k))) return false;
 
                 const paramMap = {
@@ -4866,16 +4907,24 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                         document.getElementById('discover-batch').value = LITE_DEFAULT_BATCH;
                     }
                     // No seed given: open on a discovered tree instead of the slider defaults
-                    if (!params.has('seed')) {
+                    if (!params.has('seed') && params.get('daily') !== '1') {
                         this.liteAdvance();
                         return true;
                     }
+                }
+
+                // daily=1 always means today's tree, whatever other tree settings are given
+                if (params.get('daily') === '1') {
+                    this.showDailyTree();
+                    return true;
                 }
 
                 this.generate();
                 return true;
             }
 
+            // Links always describe the exact tree on screen, so sharing the tree of the
+            // day gives a link that still shows it tomorrow. (daily=1 is for bookmarks.)
             buildShareUrl(options) {
                 const params = new URLSearchParams();
                 params.set('seed',       options.seed);
@@ -5244,6 +5293,8 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                         document.getElementById('discover-batch').value;
                 });
 
+                document.getElementById('daily-btn').addEventListener('click', () => this.showDailyTree());
+
                 // Defaults: restore fixed defaults and regenerate
                 document.getElementById('defaults-btn').addEventListener('click', () => {
                     this.applyDefaults();
@@ -5414,7 +5465,17 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                 setSlider('leaf-len',  randInt(3, 9));
             }
 
-            // Apply a full options object back to the DOM controls (used by discoverTree).
+            // Show the tree for today's date (viewer's local calendar).
+            async showDailyTree() {
+                const today = new Date();
+                this.applyOptions(dailyOptions(today));
+                // Fruit is part of the day's tree, and on most types it affects the shape
+                document.getElementById('show-fruit').checked = true;
+                await this.generate(today);
+            }
+
+            // Apply a full options object back to the DOM controls (used by discoverTree
+            // and showDailyTree).
             applyOptions(options) {
                 const setSlider = (id, val) => {
                     const el = document.getElementById(id);
@@ -6058,7 +6119,14 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                 return safeLayerCount(options, this.lite ? LITE_DOT_BUDGET : DOT_BUDGET);
             }
 
-            async generate() {
+            // `dailyDate` is set only when showing the tree of the day, to label it.
+            async generate(dailyDate = null) {
+                const dailyLabel = document.getElementById('daily-label');
+                dailyLabel.style.display = dailyDate ? '' : 'none';
+                if (dailyDate) {
+                    dailyLabel.textContent = dailyDate.toLocaleDateString(undefined, { dateStyle: 'long' });
+                }
+
                 // If screensaver is running, cancel the pending countdown
                 // (it will reschedule itself after this generation completes if still enabled)
                 if (this.screensaverTimer) {
