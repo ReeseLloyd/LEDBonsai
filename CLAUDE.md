@@ -56,7 +56,7 @@ There are no versioned files (e.g. `ledbonsai-v1_22.html`). Git history is the v
 - Each subclass can optionally override `rootYOffset()` to request extra vertical canvas space (used by Cascade).
 - Current types: Classic, Fibonacci, Offset Fibonacci, Random Fibonacci, Literati (disabled), Cascade, Cloud Pads, Windswept.
 - `StyledTree` is the base for types composed as a whole silhouette (Cloud Pads, Windswept). Its foliage helpers use the same RNG calls for every palette and fruit setting; prefer it for new styles.
-- Each registry entry's `score` is its typical `scoreGrid()` mean and standard deviation. Re-measure it if the type's drawing code or the scoring changes, or discovery will over- or under-pick that type.
+- Each registry entry's `score` is its typical `scoreGrid()` mean and standard deviation; `bareScore` is the same for leafless palettes. Re-measure both if the type's drawing code or the scoring changes, or discovery will over- or under-pick that type.
 
 ### Palette System
 - Palettes are defined as entries in `COLOR_PALETTES`. `PALETTE_LIST` (picker, randomize rotation, pin labels) derives from it.
@@ -64,6 +64,11 @@ There are no versioned files (e.g. `ledbonsai-v1_22.html`). Git history is the v
 - `ramp` (optional) gives bottom-to-top color stops for leaf shading; otherwise leaf colors are used darkest to lightest.
 - Leaf shading (`buildLeafShader`) recolors foliage by position after a silent first pass. It must never consume seeded RNG calls, so tree shape is identical in every mode.
 - The Monochrome palette is a special case with a color picker and presets.
+
+### Random Trees
+- `randomStructure(treeType, randInt)` picks the structure settings for Randomize All, discovery and the tree of the day. Change random ranges there, then re-measure the registry scores.
+- `discoverTree()` returns `potColor: 'random'` unresolved, so `applyOptions()` doesn't fix the pot color for later trees.
+- `skipToNextTree()` (full app) and `liteAdvance()` (lite) run auto-advance. Both must keep retrying after an error: these displays have no keyboard.
 
 ### Seeded Randomness
 - All randomness uses a seeded PRNG so the same seed + settings always produce the same tree.

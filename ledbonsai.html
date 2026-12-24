@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LEDBonsai v1.42</title>
+    <title>LEDBonsai v1.43</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiBmaWxsPSIjMTExMTE0Ii8+PHJlY3QgeD0iMTAiIHk9IjI2IiB3aWR0aD0iMTIiIGhlaWdodD0iMiIgcng9IjEiIGZpbGw9IiMzYTNhNGUiLz48cmVjdCB4PSIxMSIgeT0iMjgiIHdpZHRoPSIxMCIgaGVpZ2h0PSIzIiByeD0iMSIgZmlsbD0iIzJlMmUzZSIvPjxyZWN0IHg9IjE1IiB5PSIxOCIgd2lkdGg9IjIiIGhlaWdodD0iOSIgcng9IjEiIGZpbGw9IiMzZDFlMDgiLz48bGluZSB4MT0iMTUuNSIgeTE9IjIzIiB4Mj0iNyIgeTI9IjE2IiBzdHJva2U9IiMzZDFlMDgiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48bGluZSB4MT0iMTYuNSIgeTE9IjIyIiB4Mj0iMjUiIHkyPSIxNSIgc3Ryb2tlPSIjM2QxZTA4IiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGNpcmNsZSBjeD0iNiIgY3k9IjEzIiByPSI1LjUiIGZpbGw9IiNjYzIyMDAiLz48Y2lyY2xlIGN4PSIyNSIgY3k9IjEyIiByPSI1IiBmaWxsPSIjZGQ1NTAwIi8+PGNpcmNsZSBjeD0iMTUiIGN5PSI4IiByPSI2LjUiIGZpbGw9IiNmZmFhMDAiLz48L3N2Zz4=">
     <style>
         * {
@@ -1459,7 +1459,7 @@
                 Inspired by <a href="https://github.com/Ben-Edwards44/PyBonsai" target="_blank" rel="noopener">PyBonsai</a>
                 &amp; <a href="https://github.com/mhzawadi/homebrew-cbonsai" target="_blank" rel="noopener">cbonsai</a>
             </div>
-            <div class="credit" style="margin-top:0.35rem;font-size:0.7rem;color:#333;">v1.42</div>
+            <div class="credit" style="margin-top:0.35rem;font-size:0.7rem;color:#333;">v1.43</div>
         </aside>
 
         <main class="display-area bg-black">
@@ -3831,28 +3831,47 @@
         // renumber or reuse one. `disabled` types stay out of the picker and rotation
         // but still resolve, so old links keep working. `score` is the type's typical
         // scoreGrid() result, [mean, standard deviation] over randomized settings;
-        // discovery uses it to compare each tree with others of its kind.
+        // discovery uses it to compare each tree with others of its kind. `bareScore` is the
+        // same for palettes without foliage.
         // ============================================
         const TREE_REGISTRY = [
-            { id: 0, name: 'Classic',          cls: ClassicTree, score: [0.515, 0.098] },
-            { id: 1, name: 'Fibonacci',        cls: FibonacciTree, score: [0.592, 0.061] },
-            { id: 2, name: 'Offset Fibonacci', cls: OffsetFibTree, score: [0.570, 0.068] },
-            { id: 3, name: 'Random Fibonacci', cls: RandomOffsetFibTree, score: [0.532, 0.070] },
-            { id: 4, name: 'Literati',         cls: ClassicTree, disabled: true, score: [0.515, 0.098] },  // too sparse; draws Classic
-            { id: 5, name: 'Cascade',          cls: CascadeTree, score: [0.538, 0.081] },
-            { id: 6, name: 'Cloud Pads',       cls: CloudPadTree, score: [0.686, 0.037] },
-            { id: 7, name: 'Windswept',        cls: WindsweptTree, score: [0.599, 0.046] },
+            { id: 0, name: 'Classic',          cls: ClassicTree, score: [0.572, 0.062], bareScore: [0.631, 0.061] },
+            { id: 1, name: 'Fibonacci',        cls: FibonacciTree, score: [0.604, 0.057], bareScore: [0.623, 0.044] },
+            { id: 2, name: 'Offset Fibonacci', cls: OffsetFibTree, score: [0.581, 0.062], bareScore: [0.602, 0.048] },
+            { id: 3, name: 'Random Fibonacci', cls: RandomOffsetFibTree, score: [0.554, 0.060], bareScore: [0.603, 0.048] },
+            { id: 4, name: 'Literati',         cls: ClassicTree, disabled: true, score: [0.572, 0.062], bareScore: [0.631, 0.061] },  // too sparse; draws Classic
+            { id: 5, name: 'Cascade',          cls: CascadeTree, score: [0.537, 0.084], bareScore: [0.585, 0.052] },
+            { id: 6, name: 'Cloud Pads',       cls: CloudPadTree, score: [0.686, 0.036], bareScore: [0.660, 0.029] },
+            { id: 7, name: 'Windswept',        cls: WindsweptTree, score: [0.600, 0.043], bareScore: [0.664, 0.024] },
         ];
 
         function treeTypeFor(id) {
             return TREE_REGISTRY.find(t => t.id === id) || TREE_REGISTRY[0];
         }
 
+        // Structure settings for a random tree. `randInt(min, max)` supplies the randomness,
+        // so callers choose a seeded or unseeded source. Sizes target the "sweet spot" where
+        // ratings peak. Wide angles on many layers bury the trunk and pot in foliage, so the
+        // widest angle shrinks as layers rise.
+        function randomStructure(treeType, randInt) {
+            const layers = randInt(8, 12);
+            const widest = { 0: 55, 1: 65, 2: 65, 3: 65 }[treeType];
+            return {
+                layers,
+                startLen: randInt(15, 24),
+                angle:    randInt(20, widest ? widest - 8 * (layers - 8) : 65),   // degrees
+                leafLen:  randInt(3, 9),
+                potSize:  randInt(21, 29),
+            };
+        }
+
         // scoreGrid() adjusted for tree type. Raw scores differ by type (Cloud Pads always
         // has a clear trunk), so ranking on them would show mostly one type. This rates a
-        // tree against its own type, on the same scale as a raw score.
-        function discoveryScore(grid, treeType) {
-            const [mean, sd] = treeTypeFor(treeType).score;
+        // tree against its own type, on the same scale as a raw score. Leafless trees score
+        // differently again (their trunk is never covered), so they have their own baseline.
+        function discoveryScore(grid, options) {
+            const type = treeTypeFor(options.treeType);
+            const [mean, sd] = resolvePalette(options).bare ? type.bareScore : type.score;
             return 0.55 + 0.07 * (scoreGrid(grid) - mean) / sd;
         }
 
@@ -3951,11 +3970,11 @@
         const LITE_MARGIN_FRAC   = 0.03;    // screen margin as a fraction of the short side
         const LITE_MIN_PITCH     = 4;       // px per LED; discovery rejects trees that would fit smaller
         const LITE_MAX_PITCH     = 12;      // px per LED cap, so tiny trees don't become giant dots
-const LITE_FILL_WEIGHT   = 0.15;    // discovery bonus for trees that fill the panel
-const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurred layer is added
+        const LITE_FILL_WEIGHT   = 0.15;    // discovery bonus for trees that fill the panel
+        const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurred layer is added
         const LITE_DOT_RADIUS    = 0.42;    // LED radius as a fraction of the pitch
         const LITE_DOT_BUDGET    = 120000;  // est. dots; layers are clamped to stay under this
-        const LITE_DEFAULT_BATCH = 12;      // discovery candidates per tree in lite mode
+        const LITE_DEFAULT_BATCH = 10;      // discovery candidates per tree in lite mode (slider step is 5)
         const LITE_DEFAULT_SECS  = 300;     // default auto-advance interval
         const LITE_ANIM_SECONDS  = 8;       // duration of the optional grow animation (?liteanim=1)
         const LITE_BG = { 'dark-grey': '#131316', 'black': '#000000', 'white': '#f5f5f5', 'parchment': '#e8dbb0' };
@@ -3976,23 +3995,25 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
             const pots     = Object.keys(Tree.POT_COLORS);
             let best = null, bestScore = -Infinity;
             for (let i = 0; i < DAILY_CANDIDATES; i++) {
+                const seed      = rng.randInt(1, 2147483646);
+                const treeType  = rng.choice(types).id;
+                const structure = randomStructure(treeType, (min, max) => rng.randInt(min, max));
                 const options = {
-                    seed:      rng.randInt(1, 2147483646),
-                    treeType:  rng.choice(types).id,
+                    seed, treeType,
                     palette:   rng.choice(palettes),
                     shade:     rng.choice(SHADE_MODES).id,
                     monoColor: DEFAULTS.monoColor,
-                    layers:    rng.randInt(8, 12),
-                    startLen:  rng.randInt(15, 24),
-                    angleMean: rng.randInt(20, 65) * (Math.PI / 180),
-                    leafLen:   rng.randInt(3, 9),
+                    layers:    structure.layers,
+                    startLen:  structure.startLen,
+                    angleMean: structure.angle * (Math.PI / 180),
+                    leafLen:   structure.leafLen,
                     potColor:  rng.choice(pots),
-                    potSize:   rng.randInt(21, 29),
+                    potSize:   structure.potSize,
                     showFruit: true, glowIntensity: true, instant: true,
                 };
                 // Lite mode's tighter limit everywhere, so both displays agree
                 options.layers = safeLayerCount(options, LITE_DOT_BUDGET).layers;
-                const score = discoveryScore(plantTree(options, new Grid()), options.treeType);
+                const score = discoveryScore(plantTree(options, new Grid()), options);
                 if (score > bestScore) { bestScore = score; best = options; }
             }
             return best;
@@ -4273,6 +4294,8 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                 return rows;
             }
         }
+
+        const RETRY_MS = 5000;   // wait before trying again if auto-advance fails
 
         // ============================================
         // Hardcoded defaults (for the Defaults button)
@@ -4709,9 +4732,18 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                 progress.classList.add('active');
 
                 if (this.screensaverTimer) clearTimeout(this.screensaverTimer);
-                this.screensaverTimer = setTimeout(async () => {
-                    if (!document.getElementById('screensaver').checked) return;
-                    this.stopFocusProgress();
+                this.screensaverTimer = setTimeout(() => {
+                    if (document.getElementById('screensaver').checked) this.skipToNextTree();
+                }, remainingMs);
+            }
+
+            // Show a new random tree (the best of a batch in discover mode). Used by
+            // auto-advance and the skip button. generate() restarts the countdown; if
+            // anything fails, try again shortly so an unattended display never stalls.
+            async skipToNextTree() {
+                clearTimeout(this.screensaverTimer);   // don't let auto-advance start a second one
+                this.stopFocusProgress();
+                try {
                     if (document.getElementById('discover-mode').checked) {
                         document.getElementById('screensaver-countdown').textContent = 'Scanning…';
                         const best = await this.discoverTree(null);
@@ -4720,27 +4752,17 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                         this.randomizeAll();
                     }
                     await this.generate();
-                    if (document.getElementById('screensaver').checked) {
-                        this.scheduleNextTree();
-                    }
-                }, remainingMs);
+                } catch (err) {
+                    this.retryNextTree(err);
+                }
             }
 
-            // Skip the current tree — abort animation/countdown, randomize, generate fresh.
-            // If screensaver is active, reschedules the countdown after the new tree finishes.
-            async skipToNextTree() {
-                const screensaverWasActive = document.getElementById('screensaver').checked;
-                this.stopFocusProgress();
-                if (document.getElementById('discover-mode').checked) {
-                    const best = await this.discoverTree(null);
-                    if (best) this.applyOptions(best);
-                } else {
-                    this.randomizeAll();
-                }
-                await this.generate();
-                if (screensaverWasActive) {
-                    this.scheduleNextTree();
-                }
+            retryNextTree(err) {
+                console.error('LEDBonsai: could not show the next tree, retrying', err);
+                if (!document.getElementById('screensaver').checked) return;
+                clearTimeout(this.screensaverTimer);
+                this.screensaverTimer = setTimeout(
+                    () => this.lite ? this.liteAdvance() : this.skipToNextTree(), RETRY_MS);
             }
 
             scheduleNextTree() {
@@ -4772,20 +4794,8 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                 this.startFocusProgress(interval);
 
                 if (this.screensaverTimer) clearTimeout(this.screensaverTimer);
-                this.screensaverTimer = setTimeout(async () => {
-                    if (!document.getElementById('screensaver').checked) return;
-                    this.stopFocusProgress();
-                    if (document.getElementById('discover-mode').checked) {
-                        document.getElementById('screensaver-countdown').textContent = 'Scanning…';
-                        const best = await this.discoverTree(null);
-                        if (best) this.applyOptions(best);
-                    } else {
-                        this.randomizeAll();
-                    }
-                    await this.generate();
-                    if (document.getElementById('screensaver').checked) {
-                        this.scheduleNextTree();
-                    }
+                this.screensaverTimer = setTimeout(() => {
+                    if (document.getElementById('screensaver').checked) this.skipToNextTree();
                 }, interval);
             }
 
@@ -5426,12 +5436,19 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
             }
 
             randomizeAll() {
+                // The tree of the day sets its own pot; go back to the user's choice
+                if (this.potColorBeforeDaily) {
+                    document.getElementById('pot-color').value = this.potColorBeforeDaily;
+                    this.potColorBeforeDaily = null;
+                }
+
                 // Seed — clear so getOptions() will generate a fresh one
                 document.getElementById('seed').value = '';
 
                 // Tree type — pick randomly
                 const types = TREE_REGISTRY.filter(t => !t.disabled);
-                document.getElementById('tree-type').value = types[Math.floor(Math.random() * types.length)].id;
+                const treeType = types[Math.floor(Math.random() * types.length)].id;
+                document.getElementById('tree-type').value = treeType;
 
                 // Palette — pick randomly
                 const palette = PALETTE_LIST[Math.floor(Math.random() * PALETTE_LIST.length)].key;
@@ -5456,18 +5473,18 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                     const span = document.getElementById(`${id}-val`);
                     if (span) span.textContent = id === 'angle' ? `${val}°` : val;
                 };
-                // v2 realism: target the size "sweet spot" — ratings peak in the
-                // medium band and decline for the very largest trees, so cap the
-                // upper end rather than maximizing size.
-                setSlider('layers',    randInt(8, 12));
-                setSlider('start-len', randInt(15, 24));
-                setSlider('angle',     randInt(20, 65));
-                setSlider('leaf-len',  randInt(3, 9));
+                const structure = randomStructure(treeType, randInt);
+                setSlider('layers',    structure.layers);
+                setSlider('start-len', structure.startLen);
+                setSlider('angle',     structure.angle);
+                setSlider('leaf-len',  structure.leafLen);
+                setSlider('pot-size',  structure.potSize);
             }
 
             // Show the tree for today's date (viewer's local calendar).
             async showDailyTree() {
                 const today = new Date();
+                this.potColorBeforeDaily ||= document.getElementById('pot-color').value;
                 this.applyOptions(dailyOptions(today));
                 // Fruit is part of the day's tree, and on most types it affects the shape
                 document.getElementById('show-fruit').checked = true;
@@ -5519,17 +5536,14 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                     rawOptions.layers = this.layerLimit(rawOptions).layers;
                     const options = { ...rawOptions, instant: true };
 
-                    // Resolve random pot color without touching the main RNG sequence
-                    if (options.potColor === 'random') {
-                        const keys = Object.keys(Tree.POT_COLORS);
-                        options.potColor = keys[Math.floor(Math.random() * keys.length)];
-                    }
-
                     // Silent instant-mode generation into a throwaway grid
-                    // Score with glow tiers on: they tell scoreGrid thick wood from twigs
-                    const grid = plantTree({ ...options, glowIntensity: true }, new Grid());
+                    // Score with glow tiers on: they tell scoreGrid thick wood from twigs.
+                    // A random pot stays 'random' in the result, so each new tree gets its
+                    // own. A fixed one stands in here, as 'random' would use up seeded RNG.
+                    const potColor = options.potColor === 'random' ? 'slate' : options.potColor;
+                    const grid = plantTree({ ...options, potColor, glowIntensity: true }, new Grid());
 
-                    let score = discoveryScore(grid, options.treeType);
+                    let score = discoveryScore(grid, options);
                     if (this.lite) {
                         // Trees too big to stay legible at the minimum dot pitch rank
                         // below every tree that fits (but remain a fallback).
@@ -5589,6 +5603,8 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                     const best = await this.discoverTree(null);
                     if (best) this.applyOptions(best);
                     await this.generate();
+                } catch (err) {
+                    this.retryNextTree(err);
                 } finally {
                     this.liteAdvancing = false;
                 }

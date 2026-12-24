@@ -304,7 +304,7 @@ Noted, deliberately not changed yet. Revisit after a week or so of running at th
    `glow=0`. A reduced bloom (lower `LITE_BLOOM_PASSES` and layer alphas in `ledbonsai.html`) might keep a little
    softness without the vividness. Optional saturation/gamma URL controls for lite mode are another route.
 2. **Prefetch the next tree.** A tap currently blanks the screen for about 5 s while the Zero generates and scores
-   12 candidates. Computing the next tree during idle time would make a tap nearly instant.
+   10 candidates. Computing the next tree during idle time would make a tap nearly instant.
 3. **Check long-run memory.** After a few days, compare `free -m` and `uptime` on the Pi to see how Chromium
    behaves between the daily reboots, then adjust the reboot timer if it is too frequent or not frequent enough.
 4. **Hard power-pull test.** Pull the power without a shutdown (overlay on) and confirm it comes back by itself

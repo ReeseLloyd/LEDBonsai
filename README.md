@@ -1,5 +1,5 @@
 # LEDBonsai — Documentation
-**Version 1.42**
+**Version 1.43**
 
 LEDBonsai is a single-file, self-contained HTML application that generates procedural bonsai trees rendered as glowing LED dot-matrix displays. Trees are deterministic — any tree can be exactly reproduced from its seed and settings. No server, no dependencies, no installation required.
 
@@ -12,7 +12,7 @@ Open `ledbonsai.html` in any modern web browser. A tree generates automatically 
 - **Start** — generate a tree with the current settings.
 - **Stop** — halt an in-progress animation.
 - **🎲** (next to the seed field) — shuffle the seed and generate.
-- **🎰** — randomize all settings (tree type, palette, structure sliders, and seed) before generating.
+- **🎰** — randomize all settings (tree type, palette, shading, structure sliders, pot size, and seed) before generating.
 - **🔭** — seed discovery: scan a batch of random trees and show the highest-scoring one (see [Seed Discovery](#seed-discovery)).
 - **📅 Tree of the Day** — show today's tree (see [Tree of the Day](#tree-of-the-day)).
 - **↺** — restore the default settings.
@@ -310,8 +310,9 @@ LEDBonsai is designed to work well as an always-on ambient display.
 3. Enter **Focus mode** (**⊡**, top-right corner).
 4. On Raspberry Pi, launch Chromium in kiosk mode to hide the browser UI. The URL parameters below enable focus mode and auto-advance and permanently hide the on-screen controls, so steps 2–3 happen automatically:
    ```
-   chromium-browser --kiosk "file:///path/to/ledbonsai.html?focus=1&screensaver=1&hidectrl=1"
+   chromium-browser --kiosk "file:///path/to/ledbonsai.html?focus=1&screensaver=1&discover=1&hidectrl=1"
    ```
+   `discover=1` makes each new tree the best of a batch instead of a single random one. The pot color is random unless you add `potcolor`.
 5. On iPad, add to Home Screen for full-screen display and persistent pin storage.
 
 **Step-by-step Raspberry Pi guides:**
@@ -333,7 +334,7 @@ ledbonsai.html?lite=1
 - **Canvas renderer** — the tree is drawn on a single `<canvas>` at an integer pixel pitch (square LEDs) with a cheaper glow than the full app. Memory use is one bitmap, dots are pixel-exact, and the look doesn't depend on installed fonts.
 - **Same trees** — generation is unchanged, so any seed and settings (including share URLs from the full app) draw the identical tree. Only the Layers value is clamped, to keep the estimated dot count under a generation-friendly limit.
 - **Glow** — when *Vary glow by density* is on (default), a cheap bloom (downscaled copies blended back) replaces per-LED text shadows. It costs a few blits regardless of LED count.
-- **Auto-advance + discovery** — lite mode implies unattended display: auto-advance defaults to 300 s, each new tree is the best of `discoverbatch` candidates (default 12), and the controls are hidden. Candidates too large to stay legible (below 4 px per LED) are penalized, and trees that fill more of the panel get a small bonus.
+- **Auto-advance + discovery** — lite mode implies unattended display: auto-advance defaults to 300 s, each new tree is the best of `discoverbatch` candidates (default 10), and the controls are hidden. Candidates too large to stay legible (below 4 px per LED) are penalized, and trees that fill more of the panel get a small bonus.
 - **Opening tree** — with no `seed` in the URL, lite mode opens on a discovered tree; with a `seed`, it shows that tree first.
 - **Tap to skip** — clicking or touching anywhere blanks the screen and shows the next tree as soon as it is ready (the auto-advance timer restarts). The mouse cursor is hidden.
 - **`liteanim=1`** — optional: replays the tree growing dot by dot (about 8 s), then fades the glow in. Off by default.
@@ -353,6 +354,7 @@ chromium --kiosk "http://your-host/ledbonsai.html?lite=1"
 
 | Version | Changes |
 |---|---|
+| **1.43** | Unattended displays: with discovery on, the pot color no longer sticks after the first tree, Winter Bare no longer appears twice as often as other palettes, and auto-advance recovers from errors; Randomize All varies pot size and avoids overgrown trees; kiosk examples use discovery. Existing links and pins are unchanged, but the Tree of the Day changes |
 | **1.42** | Added Tree of the Day: a date-seeded tree that is the same for everyone (button, and `daily=1` for bookmarks) |
 | **1.41** | The main display is now drawn on a canvas instead of thousands of text elements; no intended visual change. Groundwork for ambient motion |
 | **1.40** | Added Cloud Pads and Windswept tree types; discovery now credits leaning trunks and compares each tree with its own type, so it shows a balanced mix |
