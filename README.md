@@ -1,5 +1,5 @@
 # LEDBonsai — Documentation
-**Version 1.47**
+**Version 1.48**
 
 LEDBonsai is a single-file, self-contained HTML application that generates procedural bonsai trees rendered as glowing LED dot-matrix displays. Trees are deterministic — any tree can be exactly reproduced from its seed and settings. No server, no dependencies, no installation required.
 
@@ -354,6 +354,7 @@ chromium --kiosk "http://your-host/ledbonsai.html?lite=1"
 
 | Version | Changes |
 |---|---|
+| **1.48** | Light and shadow on trunks and branches: lit from the upper left, darker on the far side and under foliage. Tree shapes, foliage and the Tree of the Day are unchanged; bark colors differ |
 | **1.47** | Thicker, tapered trunks with flared roots on Classic and the three Fibonacci types. Existing links and pins keep every branch and leaf and gain wood around the trunk. The Tree of the Day may change |
 | **1.46** | Cloud Pads now come upright, leaning or twin-trunked, and from sparse to full. Breaking for Cloud Pads only: existing Cloud Pads links and pins show a different tree. The Tree of the Day may also change |
 | **1.45** | Redrew Windswept with branches of varied length and pitch, fine twigs and windward stubs. Breaking for Windswept only: existing Windswept links and pins show a different tree. The Tree of the Day may also change |

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LEDBonsai v1.47</title>
+    <title>LEDBonsai v1.48</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiBmaWxsPSIjMTExMTE0Ii8+PHJlY3QgeD0iMTAiIHk9IjI2IiB3aWR0aD0iMTIiIGhlaWdodD0iMiIgcng9IjEiIGZpbGw9IiMzYTNhNGUiLz48cmVjdCB4PSIxMSIgeT0iMjgiIHdpZHRoPSIxMCIgaGVpZ2h0PSIzIiByeD0iMSIgZmlsbD0iIzJlMmUzZSIvPjxyZWN0IHg9IjE1IiB5PSIxOCIgd2lkdGg9IjIiIGhlaWdodD0iOSIgcng9IjEiIGZpbGw9IiMzZDFlMDgiLz48bGluZSB4MT0iMTUuNSIgeTE9IjIzIiB4Mj0iNyIgeTI9IjE2IiBzdHJva2U9IiMzZDFlMDgiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48bGluZSB4MT0iMTYuNSIgeTE9IjIyIiB4Mj0iMjUiIHkyPSIxNSIgc3Ryb2tlPSIjM2QxZTA4IiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGNpcmNsZSBjeD0iNiIgY3k9IjEzIiByPSI1LjUiIGZpbGw9IiNjYzIyMDAiLz48Y2lyY2xlIGN4PSIyNSIgY3k9IjEyIiByPSI1IiBmaWxsPSIjZGQ1NTAwIi8+PGNpcmNsZSBjeD0iMTUiIGN5PSI4IiByPSI2LjUiIGZpbGw9IiNmZmFhMDAiLz48L3N2Zz4=">
     <style>
         * {
@@ -1459,7 +1459,7 @@
                 Inspired by <a href="https://github.com/Ben-Edwards44/PyBonsai" target="_blank" rel="noopener">PyBonsai</a>
                 &amp; <a href="https://github.com/mhzawadi/homebrew-cbonsai" target="_blank" rel="noopener">cbonsai</a>
             </div>
-            <div class="credit" style="margin-top:0.35rem;font-size:0.7rem;color:#333;">v1.47</div>
+            <div class="credit" style="margin-top:0.35rem;font-size:0.7rem;color:#333;">v1.48</div>
         </aside>
 
         <main class="display-area bg-black">
@@ -1672,6 +1672,8 @@
                 // Optional (x, y, color) => color applied to foliage cells, set by
                 // leaf shading. Null leaves the drawn colors alone ("scattered").
                 this.shader = null;
+                this.woodShader = null;    // the same for trunk and branch cells
+                this.wood = null;          // set to a Set to record every wood cell, even ones covered later
                 this.filler = new Set();   // keys drawn by setFiller() and not drawn over since
             }
 
@@ -1692,6 +1694,10 @@
                 const sx = Math.round(x);
                 const sy = Math.round(y);
                 if (isLeaf && this.shader) color = this.shader(sx, sy, color);
+                if (glowKey.startsWith('trunk')) {
+                    if (this.woodShader) color = this.woodShader(sx, sy, color);
+                    if (this.wood) this.wood.add(this.getKey(sx, sy));
+                }
                 this.minX = Math.min(this.minX, sx);
                 this.maxX = Math.max(this.maxX, sx);
                 this.minY = Math.min(this.minY, sy);
@@ -1708,7 +1714,10 @@
 
             // Draw a cell only if nothing is there yet. Anything drawn later replaces it.
             setFiller(x, y, color, glowKey) {
-                if (this.getCell(x, y)) return;
+                if (this.getCell(x, y)) {
+                    if (this.wood) this.wood.add(this.getKey(x, y));
+                    return;
+                }
                 this.setChar(x, y, color, glowKey);
                 this.filler.add(this.getKey(x, y));
             }
@@ -2576,6 +2585,61 @@
                 return css([r, g, b].map((v, k) => v * 0.6 + mean[k] * 0.4),
                            0.28 + 0.92 * h + (cellNoise(x, y) - 0.5) * 0.12);
             };
+        }
+
+        // Build the (x, y, color) => color function that rounds the trunk and branches.
+        // `grid` is a finished pass of the same tree with `wood` recorded. Light comes from
+        // the upper left. Which way a cell faces is judged from where the wood around it
+        // lies, so limbs of any angle work and one-cell twigs keep their color.
+        function buildWoodShader(grid) {
+            const REACH = 3, LIGHT = [-0.8, 0.6];
+            const w = grid.maxX - grid.minX + 1, h = grid.maxY - grid.minY + 1;
+            const WOOD = 1, LEAF = 2;
+            const map = new Uint8Array(w * h);
+            const mark = (key, bit) => {
+                const comma = key.indexOf(',');
+                map[(+key.slice(comma + 1) - grid.minY) * w + (+key.slice(0, comma) - grid.minX)] |= bit;
+            };
+            for (const key of grid.wood) mark(key, WOOD);
+            for (const [key, cell] of grid.cells) if (cell.isLeaf) mark(key, LEAF);
+            const has = (x, y, bit) => x >= 0 && y >= 0 && x < w && y < h && (map[y * w + x] & bit) !== 0;
+
+            const light = (x, y) => {
+                let n = 0, sx = 0, sy = 0;
+                for (let dy = -REACH; dy <= REACH; dy++) {
+                    for (let dx = -REACH; dx <= REACH; dx++) {
+                        if (dx * dx + dy * dy > REACH * REACH + 1 || !has(x + dx, y + dy, WOOD)) continue;
+                        n++; sx += dx; sy += dy;
+                    }
+                }
+                // The surface faces away from the wood around it
+                const facing = n ? -(sx * LIGHT[0] + sy * LIGHT[1]) / n : 0;
+                let cover = 0;
+                for (let dy = 1; dy <= 6; dy++) {
+                    for (let dx = -1; dx <= 1; dx++) if (has(x + dx, y + dy, LEAF)) cover++;
+                }
+                return (1.05 + 0.45 * Math.max(-1, Math.min(1, facing))) * (1 - 0.35 * cover / 18);
+            };
+
+            const cache = new Map();
+            return (x, y, color) => {
+                const key = (y - grid.minY) * w + (x - grid.minX);
+                let f = cache.get(key);
+                if (f === undefined) cache.set(key, f = light(x - grid.minX, y - grid.minY));
+                const { r, g, b } = parseRgb(color);
+                return `rgb(${[r, g, b].map(v => Math.min(255, Math.round(v * f))).join(', ')})`;
+            };
+        }
+
+        // Attach leaf and wood shading for the tree in `options` to an empty `grid`.
+        // Returns the silent first pass they are worked out from.
+        function shadeGrid(options, grid) {
+            const prepass = new Grid();
+            prepass.wood = new Set();
+            plantTree({ ...options, instant: true }, prepass);
+            grid.shader     = buildLeafShader(options.shade, resolvePalette(options), prepass);
+            grid.woodShader = buildWoodShader(prepass);
+            return prepass;
         }
 
         // ============================================
@@ -6194,12 +6258,9 @@
 
                 const grid = new Grid();
 
-                // Silent instant pass: gives animation its final bounds and leaf shading
-                // the finished foliage to work from.
-                const shaded  = options.shade !== 'scatter';
-                const prepass = (shaded || !options.instant)
-                    ? plantTree({ ...options, instant: true }, new Grid()) : null;
-                if (shaded) grid.shader = buildLeafShader(options.shade, resolvePalette(options), prepass);
+                // Silent instant pass: gives animation its final bounds and the shading
+                // the finished tree to work from.
+                const prepass = shadeGrid(options, grid);
 
                 // Lite animation: record cells in draw order, replay them on the canvas
                 let liteLog = null;

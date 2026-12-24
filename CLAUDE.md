@@ -64,6 +64,7 @@ There are no versioned files (e.g. `ledbonsai-v1_22.html`). Git history is the v
 - Each palette defines bark colors, leaf colors, fruit/blossom colors, and optionally a `bare` flag (no foliage).
 - `ramp` (optional) gives bottom-to-top color stops for leaf shading; otherwise leaf colors are used darkest to lightest.
 - Leaf shading (`buildLeafShader`) recolors foliage by position after a silent first pass. It must never consume seeded RNG calls, so tree shape is identical in every mode.
+- Wood shading (`buildWoodShader`) lights the trunk and branches the same way, in every mode. `shadeGrid()` attaches both shaders from one silent first pass; use it wherever a tree is drawn for display.
 - The Monochrome palette is a special case with a color picker and presets.
 
 ### Random Trees
