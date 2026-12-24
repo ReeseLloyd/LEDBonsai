@@ -69,6 +69,7 @@ There are no versioned files (e.g. `ledbonsai-v1_22.html`). Git history is the v
 
 ### Random Trees
 - `randomStructure(treeType, randInt)` picks the structure settings for Randomize All, discovery and the tree of the day. Change random ranges there, then re-measure the registry scores.
+- `discoveryScore()` also marks a tree down when foliage hides its pot (`potHidden()`), so score only grids drawn with the plain tray and no ground cover.
 - `discoverTree()` returns `potColor: 'random'` unresolved, so `applyOptions()` doesn't fix the pot color for later trees.
 - `skipToNextTree()` (full app) and `liteAdvance()` (lite) run auto-advance. Both must keep retrying after an error: these displays have no keyboard.
 

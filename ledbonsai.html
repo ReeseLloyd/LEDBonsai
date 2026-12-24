@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LEDBonsai v1.49</title>
+    <title>LEDBonsai v1.50</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiBmaWxsPSIjMTExMTE0Ii8+PHJlY3QgeD0iMTAiIHk9IjI2IiB3aWR0aD0iMTIiIGhlaWdodD0iMiIgcng9IjEiIGZpbGw9IiMzYTNhNGUiLz48cmVjdCB4PSIxMSIgeT0iMjgiIHdpZHRoPSIxMCIgaGVpZ2h0PSIzIiByeD0iMSIgZmlsbD0iIzJlMmUzZSIvPjxyZWN0IHg9IjE1IiB5PSIxOCIgd2lkdGg9IjIiIGhlaWdodD0iOSIgcng9IjEiIGZpbGw9IiMzZDFlMDgiLz48bGluZSB4MT0iMTUuNSIgeTE9IjIzIiB4Mj0iNyIgeTI9IjE2IiBzdHJva2U9IiMzZDFlMDgiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48bGluZSB4MT0iMTYuNSIgeTE9IjIyIiB4Mj0iMjUiIHkyPSIxNSIgc3Ryb2tlPSIjM2QxZTA4IiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGNpcmNsZSBjeD0iNiIgY3k9IjEzIiByPSI1LjUiIGZpbGw9IiNjYzIyMDAiLz48Y2lyY2xlIGN4PSIyNSIgY3k9IjEyIiByPSI1IiBmaWxsPSIjZGQ1NTAwIi8+PGNpcmNsZSBjeD0iMTUiIGN5PSI4IiByPSI2LjUiIGZpbGw9IiNmZmFhMDAiLz48L3N2Zz4=">
     <style>
         * {
@@ -1480,7 +1480,7 @@
                 Inspired by <a href="https://github.com/Ben-Edwards44/PyBonsai" target="_blank" rel="noopener">PyBonsai</a>
                 &amp; <a href="https://github.com/mhzawadi/homebrew-cbonsai" target="_blank" rel="noopener">cbonsai</a>
             </div>
-            <div class="credit" style="margin-top:0.35rem;font-size:0.7rem;color:#333;">v1.49</div>
+            <div class="credit" style="margin-top:0.35rem;font-size:0.7rem;color:#333;">v1.50</div>
         </aside>
 
         <main class="display-area bg-black">
@@ -4060,7 +4060,17 @@
         function discoveryScore(grid, options) {
             const type = treeTypeFor(options.treeType);
             const [mean, sd] = resolvePalette(options).bare ? type.bareScore : type.score;
-            return 0.55 + 0.07 * (scoreGrid(grid) - mean) / sd;
+            return 0.55 + 0.07 * (scoreGrid(grid) - mean) / sd
+                 - POT_HIDDEN_PENALTY * Math.max(0, potHidden(grid, options) - 0.05);
+        }
+
+        // How much of the pot the foliage covers, 0–1. For grids drawn with the plain tray.
+        const POT_HIDDEN_PENALTY = 0.3;
+        function potHidden(grid, options) {
+            let visible = 0;
+            for (const cell of grid.cells.values()) if (cell.glowKey === 'pot') visible++;
+            const width = Math.min(Tree.MAX_TOP_WIDTH, options.potSize) | 1;
+            return Math.max(0, 1 - visible / (3 * width - 4));   // three rows and two feet
         }
 
         // Draw the tree described by `options` into `grid`. In instant mode it is complete
@@ -5766,8 +5776,10 @@
                     // Score with glow tiers on: they tell scoreGrid thick wood from twigs.
                     // A random pot stays 'random' in the result, so each new tree gets its
                     // own. A fixed one stands in here, as 'random' would use up seeded RNG.
+                    // Every candidate is judged in the plain tray, which potHidden() expects.
                     const potColor = options.potColor === 'random' ? 'slate' : options.potColor;
-                    const grid = plantTree({ ...options, potColor, glowIntensity: true }, new Grid());
+                    const grid = plantTree(
+                        { ...options, potColor, potShape: 'tray', ground: 'none', glowIntensity: true }, new Grid());
 
                     let score = discoveryScore(grid, options);
                     if (this.lite) {

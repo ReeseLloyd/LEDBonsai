@@ -1,5 +1,5 @@
 # LEDBonsai — Documentation
-**Version 1.49**
+**Version 1.50**
 
 LEDBonsai is a single-file, self-contained HTML application that generates procedural bonsai trees rendered as glowing LED dot-matrix displays. Trees are deterministic — any tree can be exactly reproduced from its seed and settings. No server, no dependencies, no installation required.
 
@@ -69,7 +69,7 @@ When enabled, LEDBonsai automatically generates a new random tree at a set inter
 
 ### Seed Discovery
 
-Seed discovery silently generates a batch of random trees, scores each one (readable trunk, openness, size and cohesion, checked against 600 human ratings), and surfaces the best candidate. Each tree is compared with others of its own type, so discovery shows a mix of types.
+Seed discovery silently generates a batch of random trees, scores each one (readable trunk, openness, size and cohesion, checked against 600 human ratings, less a penalty if foliage hides the pot), and surfaces the best candidate. Each tree is compared with others of its own type, so discovery shows a mix of types.
 
 | Control | Range | Default | Description |
 |---|---|---|---|
@@ -358,6 +358,7 @@ chromium --kiosk "http://your-host/ledbonsai.html?lite=1"
 
 | Version | Changes |
 |---|---|
+| **1.50** | Discovery now avoids trees whose foliage hides the pot. The Tree of the Day may change |
 | **1.49** | Added pot shapes (bowl, deep cascade, stone slab) and ground cover (moss, gravel), matched to the tree by default. Existing links and pins keep their plain tray; the Tree of the Day keeps its tree and gains a matched pot |
 | **1.48** | Light and shadow on trunks and branches: lit from the upper left, darker on the far side and under foliage. Tree shapes, foliage and the Tree of the Day are unchanged; bark colors differ |
 | **1.47** | Thicker, tapered trunks with flared roots on Classic and the three Fibonacci types. Existing links and pins keep every branch and leaf and gain wood around the trunk. The Tree of the Day may change |
