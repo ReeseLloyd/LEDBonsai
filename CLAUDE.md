@@ -72,6 +72,11 @@ There are no versioned files (e.g. `ledbonsai-v1_22.html`). Git history is the v
 - `discoverTree()` returns `potColor: 'random'` unresolved, so `applyOptions()` doesn't fix the pot color for later trees.
 - `skipToNextTree()` (full app) and `liteAdvance()` (lite) run auto-advance. Both must keep retrying after an error: these displays have no keyboard.
 
+### Pots
+- `drawBox()` draws the original tray; other shapes come from `Tree.POT_SHAPES` via `drawShapedPot()`. `drawGround()` runs after the tree and only fills empty cells. None of them use seeded RNG calls, so the pot never changes the tree.
+- `matchPot()` turns `auto` into a real shape and ground cover at the last moment (`generate()`, `dailyOptions()`). Discovery passes `auto` through unresolved, like a random pot color.
+- `lendPotControls()` remembers the viewer's pot settings while the tree of the day or an old link sets its own; `randomizeAll()` restores them.
+
 ### Seeded Randomness
 - All randomness uses a seeded PRNG so the same seed + settings always produce the same tree.
 - **Never use `Math.random()` directly inside tree generation code** — always use the seeded RNG.
@@ -80,7 +85,7 @@ There are no versioned files (e.g. `ledbonsai-v1_22.html`). Git history is the v
 ### URL Parameter System
 - After generation, all current settings are encoded as URL query parameters for sharing.
 - **Every new user-facing setting must also be added as a URL parameter** so shared links remain complete.
-- Existing parameters: `seed`, `type`, `layers`, `len`, `angle`, `leaf`, `palette`, `shade`, `mono`, `potcolor`, `potsize`, `glow`, `fruit`, `unlit`, `canbg`, `screensaver`, `ssinterval`, `focus`, `discover`, `discoverbatch`, `hidectrl`, `lite`, `liteanim`, `daily`.
+- Existing parameters: `seed`, `type`, `layers`, `len`, `angle`, `leaf`, `palette`, `shade`, `mono`, `potcolor`, `potsize`, `potshape`, `ground`, `glow`, `fruit`, `unlit`, `canbg`, `screensaver`, `ssinterval`, `focus`, `discover`, `discoverbatch`, `hidectrl`, `lite`, `liteanim`, `daily`.
 
 ### Display (`TreeCanvas`)
 - The main app draws on one `<canvas>`. `TreeCanvas.show()` displays a grid; `touch(x, y)` repaints one changed LED on the next frame; `setZoom()` redraws at the on-screen scale so dots stay sharp.

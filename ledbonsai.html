@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LEDBonsai v1.48</title>
+    <title>LEDBonsai v1.49</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiBmaWxsPSIjMTExMTE0Ii8+PHJlY3QgeD0iMTAiIHk9IjI2IiB3aWR0aD0iMTIiIGhlaWdodD0iMiIgcng9IjEiIGZpbGw9IiMzYTNhNGUiLz48cmVjdCB4PSIxMSIgeT0iMjgiIHdpZHRoPSIxMCIgaGVpZ2h0PSIzIiByeD0iMSIgZmlsbD0iIzJlMmUzZSIvPjxyZWN0IHg9IjE1IiB5PSIxOCIgd2lkdGg9IjIiIGhlaWdodD0iOSIgcng9IjEiIGZpbGw9IiMzZDFlMDgiLz48bGluZSB4MT0iMTUuNSIgeTE9IjIzIiB4Mj0iNyIgeTI9IjE2IiBzdHJva2U9IiMzZDFlMDgiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48bGluZSB4MT0iMTYuNSIgeTE9IjIyIiB4Mj0iMjUiIHkyPSIxNSIgc3Ryb2tlPSIjM2QxZTA4IiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGNpcmNsZSBjeD0iNiIgY3k9IjEzIiByPSI1LjUiIGZpbGw9IiNjYzIyMDAiLz48Y2lyY2xlIGN4PSIyNSIgY3k9IjEyIiByPSI1IiBmaWxsPSIjZGQ1NTAwIi8+PGNpcmNsZSBjeD0iMTUiIGN5PSI4IiByPSI2LjUiIGZpbGw9IiNmZmFhMDAiLz48L3N2Zz4=">
     <style>
         * {
@@ -1347,6 +1347,27 @@
             </div>
 
             <div class="control-group">
+                <label for="pot-shape">Pot Shape</label>
+                <select id="pot-shape">
+                    <option value="auto">Matched to tree</option>
+                    <option value="tray">Tray</option>
+                    <option value="bowl">Bowl</option>
+                    <option value="cascade">Deep cascade</option>
+                    <option value="slab">Stone slab</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <label for="ground-cover">Ground Cover</label>
+                <select id="ground-cover">
+                    <option value="auto">Random</option>
+                    <option value="none">None</option>
+                    <option value="moss">Moss</option>
+                    <option value="gravel">Gravel</option>
+                </select>
+            </div>
+
+            <div class="control-group">
                 <div class="control-row">
                     <label for="pot-size">Pot Size</label>
                     <span class="value" id="pot-size-val">25</span>
@@ -1459,7 +1480,7 @@
                 Inspired by <a href="https://github.com/Ben-Edwards44/PyBonsai" target="_blank" rel="noopener">PyBonsai</a>
                 &amp; <a href="https://github.com/mhzawadi/homebrew-cbonsai" target="_blank" rel="noopener">cbonsai</a>
             </div>
-            <div class="credit" style="margin-top:0.35rem;font-size:0.7rem;color:#333;">v1.48</div>
+            <div class="credit" style="margin-top:0.35rem;font-size:0.7rem;color:#333;">v1.49</div>
         </aside>
 
         <main class="display-area bg-black">
@@ -2748,6 +2769,15 @@
             static WOOD_WIDTH = 0.4;
             static WOOD_TAPER = [[1.1, 0.72], [0.66, 0.48], [0.44, 0.34]];
 
+            // Pot shapes other than the default tray, which drawBox() draws itself.
+            // `width` is relative to Pot Size; `rows` gives each row's inset from the rim,
+            // top to bottom. The tree is planted the same way in every shape.
+            static POT_SHAPES = {
+                bowl:    { width: 0.84, rows: [0, 1, 1, 2, 3, 5], foot: 0.42 },
+                cascade: { width: 0.66, rows: [0, 0, 1, 1, 1, 1, 2, 2, 2, 2], foot: 0.8 },
+                slab:    { width: 1.25, rows: [0, 1, 5], stone: true },
+            };
+
             // Pot color palettes (same as JSBonsai)
             static POT_COLORS = {
                 terracotta: { name: 'Terracotta', color: 'rgb(180, 90, 50)',  rimColor: 'rgb(200, 110, 65)', accentColor: 'rgb(150, 70, 40)',  fillColor: 'rgb(160, 80, 45)'  },
@@ -2964,6 +2994,9 @@
             // Draw pot as a filled rectangle of LED dots
             // Shape: rim row, then tapered walls, then bottom row, then feet
             drawBox() {
+                const shape = Tree.POT_SHAPES[this.options.potShape];
+                if (shape) return this.drawShapedPot(shape);
+
                 const startY = this.rootY - 1;
                 const colors = this.potColor;
                 const rimWidth = this.boxTopWidth;
@@ -3014,6 +3047,74 @@
                 if (offset > 0) {
                     this.setLED(this.rootX - offset, y, this.potColor.accentColor, 'pot');
                     this.setLED(this.rootX + offset, y, this.potColor.accentColor, 'pot');
+                }
+            }
+
+            // Width of the pot at the soil line
+            potTopWidth() {
+                const shape = Tree.POT_SHAPES[this.options.potShape];
+                return shape ? 2 * Math.round(this.boxTopWidth * shape.width / 2) + 1 : this.boxTopWidth;
+            }
+
+            // Pots with a rounded, lit body. Like the tray, they use no seeded randomness.
+            drawShapedPot({ rows, foot, stone }) {
+                const pot  = this.potColor;
+                const half = (this.potTopWidth() - 1) / 2;
+                const rgb  = css => { const c = parseRgb(css); return [c.r, c.g, c.b]; };
+                const put  = (dx, y, c, f) => this.setLED(this.rootX + dx, y,
+                    `rgb(${c.map(v => Math.max(0, Math.min(255, Math.round(v * f)))).join(', ')})`, 'pot');
+                const rim = rgb(pot.rimColor), body = rgb(pot.color);
+                // A slab is rock, with only a tint of the pot color
+                const rock = body.map((v, i) => v * 0.35 + [112, 104, 96][i] * 0.65);
+
+                rows.forEach((inset, i) => {
+                    const y = this.rootY - 1 - i;
+                    // Broken edges for stone
+                    const chip = side => stone ? Math.floor(cellNoise(side * 97 + this.options.seed, i) * (i + 2)) : 0;
+                    const left = -half + inset + chip(-1), right = half - inset - chip(1);
+                    for (let dx = left; dx <= right; dx++) {
+                        const u = dx / (half + 1);   // -1 left to 1 right; light from the left, as on the trunk
+                        if (stone) {
+                            put(dx, y, rock, 1.15 - 0.2 * u - 0.2 * i + 0.3 * (cellNoise(dx, i + this.options.seed) - 0.5));
+                        } else if (i === 0) {
+                            put(dx, y, rim, 1.08 - 0.15 * u);
+                        } else if (pot.gloss && i > 1 && i < rows.length - 1 && dx === Math.round(-half * 0.5)) {
+                            const shine = rgb(pot.highlight);
+                            put(dx, y, body.map((v, k) => v * 0.45 + shine[k] * 0.55), 1);
+                        } else {
+                            put(dx, y, body, 1.12 - 0.35 * u - 0.25 * i / rows.length);
+                        }
+                    }
+                });
+                if (foot) {
+                    const w = Math.round((half - rows[rows.length - 1]) * foot);
+                    for (let dx = -w; dx <= w; dx++) put(dx, this.rootY - 1 - rows.length, rgb(pot.accentColor), 0.95);
+                }
+            }
+
+            // Moss or gravel over the soil. Drawn after the tree, and only into empty cells.
+            drawGround() {
+                const kind = this.options.ground;
+                if (kind !== 'moss' && kind !== 'gravel') return;
+                const { palette } = this;
+                const half = (this.potTopWidth() - 1) / 2 - 1;
+                const mid  = c => ['r', 'g', 'b'].map(k => (c[k][0] + c[k][1]) / 2);
+                const leaf = palette.leaves.length ? mid(palette.leaves[0]) : [70, 85, 60];
+                // Both take a tint from the tree so they suit every palette
+                const base = palette.monochrome ? mid(kind === 'moss' ? palette.leaves[2] : palette.branch)
+                           : kind === 'moss' ? [62, 98, 44].map((v, i) => v * 0.7 + leaf[i] * 0.3)
+                           : [128, 122, 114].map((v, i) => v * 0.8 + mid(palette.branch)[i] * 0.2);
+                for (let dx = -half; dx <= half; dx++) {
+                    // Moss mounds up in places; gravel lies flat
+                    const bump = cellNoise((dx + 60) >> 2, this.options.seed);
+                    const high = kind === 'moss' && Math.abs(dx) < half - 1 && bump > 0.45 ? 2 : 1;
+                    for (let i = 0; i < high; i++) {
+                        const grain = cellNoise(dx + this.options.seed, i + 31) - 0.5;
+                        const f = (kind === 'moss' ? 0.85 + 0.3 * i : 0.85) + grain * (kind === 'moss' ? 0.35 : 0.8);
+                        const color = `rgb(${base.map(v => Math.max(0, Math.min(255, Math.round(v * f)))).join(', ')})`;
+                        const draw = () => this.grid.setFiller(this.rootX + dx, this.rootY + i, color, 'pot');
+                        if (this.options.instant) draw(); else this.animQueue.add(draw);
+                    }
                 }
             }
 
@@ -3935,6 +4036,23 @@
             };
         }
 
+        // Pot shapes that suit each tree type, repeated for weight.
+        const POT_MATCHES = {
+            5: ['cascade', 'cascade', 'cascade', 'bowl'],
+            6: ['tray', 'tray', 'bowl', 'slab'],
+            7: ['slab', 'slab', 'tray', 'bowl'],
+        };
+        const POT_MATCH_DEFAULT = ['tray', 'tray', 'bowl', 'bowl', 'slab'];
+        const GROUND_MATCHES    = ['moss', 'moss', 'gravel', 'none'];
+
+        // Replace 'auto' pot settings with real ones. `randInt` as in randomStructure().
+        function matchPot(options, randInt) {
+            const pick = list => list[randInt(0, list.length - 1)];
+            if (options.potShape === 'auto') options.potShape = pick(POT_MATCHES[options.treeType] || POT_MATCH_DEFAULT);
+            if (options.ground   === 'auto') options.ground   = pick(GROUND_MATCHES);
+            return options;
+        }
+
         // scoreGrid() adjusted for tree type. Raw scores differ by type (Cloud Pads always
         // has a clear trunk), so ranking on them would show mostly one type. This rates a
         // tree against its own type, on the same scale as a raw score. Leafless trees score
@@ -3951,7 +4069,9 @@
             const { cls } = treeTypeFor(options.treeType);
             let rootY = Tree.BOX_HEIGHT + 4 + cls.rootYOffset(options);
             if (rootY % 2 !== 0) rootY++;
-            new cls(grid, 0, rootY, options, new SeededRandom(options.seed), queue).draw();
+            const tree = new cls(grid, 0, rootY, options, new SeededRandom(options.seed), queue);
+            tree.draw();
+            tree.drawGround();
             return grid;
         }
 
@@ -4086,7 +4206,8 @@
                 const score = discoveryScore(plantTree(options, new Grid()), options);
                 if (score > bestScore) { bestScore = score; best = options; }
             }
-            return best;
+            best.potShape = best.ground = 'auto';
+            return matchPot(best, (min, max) => rng.randInt(min, max));
         }
 
         // ============================================
@@ -4683,6 +4804,8 @@
                     'shade':    'leaf-shade',
                     'potcolor': 'pot-color',
                     'potsize':  'pot-size',
+                    'potshape': 'pot-shape',
+                    'ground':   'ground-cover',
                     'glow':     'glow-intensity',
                     'fruit':    'show-fruit',
                     'unlit':    'unlit-panel',
@@ -4690,6 +4813,7 @@
                 };
                 // Pins saved before leaf shading existed were all scattered
                 if (!pinParams.has('shade')) pinParams.set('shade', DEFAULTS.shade);
+                if (!pinParams.has('potshape')) this.usePlainPot();
                 for (const [urlKey, elemId] of Object.entries(paramMap)) {
                     if (pinParams.has(urlKey)) {
                         const elem = document.getElementById(elemId);
@@ -4875,7 +4999,7 @@
 
                 // Require at least one known param to treat this as a URL load
                 const knownParams = ['seed','type','layers','len','angle','leaf','palette','shade',
-                                     'potcolor','potsize','glow','fruit','unlit','canbg',
+                                     'potcolor','potsize','potshape','ground','glow','fruit','unlit','canbg',
                                      'screensaver','ssinterval','focus','discover','discoverbatch',
                                      'hidectrl','lite','liteanim','daily'];
                 if (!knownParams.some(k => params.has(k))) return false;
@@ -4891,6 +5015,8 @@
                     'shade':    'leaf-shade',
                     'potcolor': 'pot-color',
                     'potsize':  'pot-size',
+                    'potshape': 'pot-shape',
+                    'ground':   'ground-cover',
                     'glow':     'glow-intensity',
                     'fruit':    'show-fruit',
                     'unlit':    'unlit-panel',
@@ -4913,6 +5039,9 @@
                         }
                     }
                 }
+
+                // Links from before pot shapes always had a plain tray
+                if (params.has('seed') && !params.has('potshape')) this.usePlainPot();
 
                 // Restore mono color if present
                 if (params.has('mono')) {
@@ -5018,6 +5147,8 @@
                 params.set('mono',       encodeURIComponent(options.monoColor));
                 params.set('potcolor',   options.potColor);
                 params.set('potsize',    options.potSize);
+                params.set('potshape',   options.potShape);
+                params.set('ground',     options.ground);
                 params.set('glow',       options.glowIntensity ? '1' : '0');
                 params.set('fruit',      options.showFruit     ? '1' : '0');
                 params.set('unlit',      options.unlitPanel    ? '1' : '0');
@@ -5491,6 +5622,13 @@
                     }
                 });
 
+                // A pot chosen by hand stays, even while the controls are lent out
+                for (const id of ['pot-color', 'pot-shape', 'ground-cover']) {
+                    document.getElementById(id).addEventListener('change', (e) => {
+                        if (this.lentPot) this.lentPot[id] = e.target.value;
+                    });
+                }
+
                 // Help / About modal
                 document.getElementById('help-btn').addEventListener('click', () => {
                     document.getElementById('help-modal').classList.add('visible');
@@ -5505,11 +5643,27 @@
                 });
             }
 
+            // The tree of the day, and links or pins from before pot shapes, set the pot
+            // controls for one tree only. Remember the user's choices; randomizeAll()
+            // puts them back.
+            lendPotControls() {
+                if (this.lentPot) return;
+                this.lentPot = {};
+                for (const id of ['pot-color', 'pot-shape', 'ground-cover']) {
+                    this.lentPot[id] = document.getElementById(id).value;
+                }
+            }
+
+            usePlainPot() {
+                this.lendPotControls();
+                document.getElementById('pot-shape').value    = 'tray';
+                document.getElementById('ground-cover').value = 'none';
+            }
+
             randomizeAll() {
-                // The tree of the day sets its own pot; go back to the user's choice
-                if (this.potColorBeforeDaily) {
-                    document.getElementById('pot-color').value = this.potColorBeforeDaily;
-                    this.potColorBeforeDaily = null;
+                if (this.lentPot) {
+                    for (const [id, value] of Object.entries(this.lentPot)) document.getElementById(id).value = value;
+                    this.lentPot = null;
                 }
 
                 // Seed — clear so getOptions() will generate a fresh one
@@ -5554,7 +5708,7 @@
             // Show the tree for today's date (viewer's local calendar).
             async showDailyTree() {
                 const today = new Date();
-                this.potColorBeforeDaily ||= document.getElementById('pot-color').value;
+                this.lendPotControls();
                 this.applyOptions(dailyOptions(today));
                 // Fruit is part of the day's tree, and on most types it affects the shape
                 document.getElementById('show-fruit').checked = true;
@@ -5585,7 +5739,9 @@
                     this.syncMonoPreset(options.monoColor);
                 }
                 this.updateMonoVisibility();
-                document.getElementById('pot-color').value = options.potColor;
+                document.getElementById('pot-color').value    = options.potColor;
+                document.getElementById('pot-shape').value    = options.potShape;
+                document.getElementById('ground-cover').value = options.ground;
             }
 
             // Silently generate `batchSize` random trees, score each with scoreGrid(),
@@ -6194,6 +6350,8 @@
                     monoColor,
                     potColor:      document.getElementById('pot-color').value,
                     potSize:       parseInt(document.getElementById('pot-size').value),
+                    potShape:      document.getElementById('pot-shape').value,
+                    ground:        document.getElementById('ground-cover').value,
                     glowIntensity: document.getElementById('glow-intensity').checked,
                     showFruit:     document.getElementById('show-fruit').checked,
                     unlitPanel:    document.getElementById('unlit-panel').checked,
@@ -6255,6 +6413,7 @@
                     const keys = Object.keys(Tree.POT_COLORS);
                     options.potColor = keys[Math.floor(Math.random() * keys.length)];
                 }
+                matchPot(options, (min, max) => Math.floor(Math.random() * (max - min + 1)) + min);
 
                 const grid = new Grid();
 

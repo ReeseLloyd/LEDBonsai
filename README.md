@@ -1,5 +1,5 @@
 # LEDBonsai — Documentation
-**Version 1.48**
+**Version 1.49**
 
 LEDBonsai is a single-file, self-contained HTML application that generates procedural bonsai trees rendered as glowing LED dot-matrix displays. Trees are deterministic — any tree can be exactly reproduced from its seed and settings. No server, no dependencies, no installation required.
 
@@ -48,7 +48,9 @@ Open `ledbonsai.html` in any modern web browser. A tree generates automatically 
 | Control | Range | Default | Description |
 |---|---|---|---|
 | **Pot Color** | — | Random | Color of the decorative pot. Matte and gloss finish options available. |
-| **Pot Size** | 15 – 35 | 25 | Width of the pot in grid cells. |
+| **Pot Size** | 15 – 35 | 25 | Width of the pot in grid cells. Bowls and cascade pots come out narrower and slabs wider. |
+| **Pot Shape** | — | Matched to tree | Tray, Bowl, Deep cascade or Stone slab. Matched picks one that suits the tree type: deep pots for Cascade, slabs often for Windswept. |
+| **Ground Cover** | — | Random | Moss, gravel or bare soil around the trunk. |
 
 ### Animation
 
@@ -178,6 +180,8 @@ Click the 📋 button to copy the URL to the clipboard.
 | `mono` | Monochrome hex color (URL-encoded) |
 | `potcolor` | Pot color key |
 | `potsize` | Pot size |
+| `potshape` | Pot shape (`tray`, `bowl`, `cascade`, `slab`, or `auto` to match the tree). Links with a seed but no `potshape` show a plain tray |
+| `ground` | Ground cover (`none`, `moss`, `gravel`, or `auto` for random) |
 | `glow` | Glow on/off (`1`/`0`) |
 | `fruit` | Fruit on/off (`1`/`0`) |
 | `unlit` | Unlit panel on/off (`1`/`0`) |
@@ -354,6 +358,7 @@ chromium --kiosk "http://your-host/ledbonsai.html?lite=1"
 
 | Version | Changes |
 |---|---|
+| **1.49** | Added pot shapes (bowl, deep cascade, stone slab) and ground cover (moss, gravel), matched to the tree by default. Existing links and pins keep their plain tray; the Tree of the Day keeps its tree and gains a matched pot |
 | **1.48** | Light and shadow on trunks and branches: lit from the upper left, darker on the far side and under foliage. Tree shapes, foliage and the Tree of the Day are unchanged; bark colors differ |
 | **1.47** | Thicker, tapered trunks with flared roots on Classic and the three Fibonacci types. Existing links and pins keep every branch and leaf and gain wood around the trunk. The Tree of the Day may change |
 | **1.46** | Cloud Pads now come upright, leaning or twin-trunked, and from sparse to full. Breaking for Cloud Pads only: existing Cloud Pads links and pins show a different tree. The Tree of the Day may also change |
