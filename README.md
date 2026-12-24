@@ -1,5 +1,5 @@
 # LEDBonsai — Documentation
-**Version 1.50**
+**Version 1.51**
 
 LEDBonsai is a single-file, self-contained HTML application that generates procedural bonsai trees rendered as glowing LED dot-matrix displays. Trees are deterministic — any tree can be exactly reproduced from its seed and settings. No server, no dependencies, no installation required.
 
@@ -358,6 +358,7 @@ chromium --kiosk "http://your-host/ledbonsai.html?lite=1"
 
 | Version | Changes |
 |---|---|
+| **1.51** | Gave the bowl pot a wide, flat base so it looks like it could stand |
 | **1.50** | Discovery now avoids trees whose foliage hides the pot. The Tree of the Day may change |
 | **1.49** | Added pot shapes (bowl, deep cascade, stone slab) and ground cover (moss, gravel), matched to the tree by default. Existing links and pins keep their plain tray; the Tree of the Day keeps its tree and gains a matched pot |
 | **1.48** | Light and shadow on trunks and branches: lit from the upper left, darker on the far side and under foliage. Tree shapes, foliage and the Tree of the Day are unchanged; bark colors differ |
