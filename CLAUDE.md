@@ -52,12 +52,12 @@ There are no versioned files (e.g. `ledbonsai-v1_22.html`). Git history is the v
 
 ### Tree System
 - `Tree` is the base class. All tree types extend it.
-- Tree types are registered in the `TREE_CLASSES` array — adding a new type only requires a new subclass and one entry in that array.
+- Tree types are registered in `TREE_REGISTRY` — adding a new type only requires a new subclass and one entry there. The picker, randomize rotation and pin labels derive from it. `id` is the `type` URL parameter: never renumber or reuse one.
 - Each subclass can optionally override `rootYOffset()` to request extra vertical canvas space (used by Cascade).
 - The six current types: Classic, Fibonacci, Offset Fibonacci, Random Fibonacci, Literati, Cascade.
 
 ### Palette System
-- Palettes are defined as entries in a `PALETTES` object (or similar structure).
+- Palettes are defined as entries in `COLOR_PALETTES`. `PALETTE_LIST` (picker, randomize rotation, pin labels) derives from it.
 - Each palette defines bark colors, leaf colors, fruit/blossom colors, and optionally a `bare` flag (no foliage).
 - The Monochrome palette is a special case with a color picker and presets.
 
@@ -73,7 +73,7 @@ There are no versioned files (e.g. `ledbonsai-v1_22.html`). Git history is the v
 
 ### Lite Mode (`?lite=1`)
 - A canvas-only renderer for low-power displays (Pi Zero 2 W, 720×720). Same file, same tree classes, same seeds — only rendering and scheduling differ.
-- Branches live in `LEDBonsai`: `initLite`, `renderLite`, `liteDraw`, `liteAnimate`, `liteLayerCap`, and `lite` checks in `generate()`, `discoverTree()`, `scheduleNextTree()`, `loadFromUrl()`, `buildShareUrl()`. Tuning constants are the `LITE_*` block.
+- Branches live in `LEDBonsai`: `initLite`, `renderLite`, `liteDraw`, `liteAnimate`, `layerLimit`, and `lite` checks in `generate()`, `discoverTree()`, `scheduleNextTree()`, `loadFromUrl()`, `buildShareUrl()`. Tuning constants are the `LITE_*` block.
 - Keep generation code free of lite-specific behavior; do not fork the file.
 
 ### Pin System
@@ -81,8 +81,8 @@ There are no versioned files (e.g. `ledbonsai-v1_22.html`). Git history is the v
 - Pins store all settings needed to fully restore a tree.
 
 ### Memory Safety
-- Before generating, the app estimates render cost and clamps `Layers` downward if it would exceed ~1 GB of allocated strings.
-- Be cautious when adding features that increase per-cell output size.
+- Before generating, `safeLayerCount()` estimates LED draws and clamps `Layers` if they exceed `DOT_BUDGET` (`LITE_DOT_BUDGET` in lite mode).
+- The limit must depend only on settings carried in the share URL, or links stop reproducing the same tree.
 
 ---
 
@@ -102,15 +102,14 @@ There are no versioned files (e.g. `ledbonsai-v1_22.html`). Git history is the v
 1. Write a new class that extends `Tree`
 2. Implement `generate()` and any required helper methods
 3. Override `rootYOffset()` if the type needs extra vertical space
-4. Add one entry to the `TREE_CLASSES` array
-5. Add it to the **🎰 Randomize All** rotation if appropriate
+4. Add one entry to `TREE_REGISTRY` with the next unused `id` (`disabled: true` keeps it out of the picker and rotation)
+5. Add a cost estimate in `estimateTreeMetrics()` if it doesn't branch like Classic or Fibonacci
 6. Document it in `README.md` under Tree Types
 
 ### New Color Palette
-1. Add a new entry to the palettes definition with bark, leaf, and fruit colors
-2. Add it to the palette `<select>` in the HTML
-3. Include it in the **🎰 Randomize All** rotation
-4. Document it in `README.md` under Color Palettes
+1. Add a new entry to `COLOR_PALETTES` with bark, leaf, and fruit colors (picker and randomize rotation follow)
+2. Always include `fruit`, even at a tiny chance, so tree shape stays the same across palettes
+3. Document it in `README.md` under Color Palettes
 
 ### New User Setting
 1. Add the HTML control in the sidebar

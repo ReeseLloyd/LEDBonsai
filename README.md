@@ -1,5 +1,5 @@
 # LEDBonsai — Documentation
-**Version 1.37**
+**Version 1.38**
 
 LEDBonsai is a single-file, self-contained HTML application that generates procedural bonsai trees rendered as glowing LED dot-matrix displays. Trees are deterministic — any tree can be exactly reproduced from its seed and settings. No server, no dependencies, no installation required.
 
@@ -27,10 +27,10 @@ Open `ledbonsai.html` in any modern web browser. A tree generates automatically 
 | **Seed** | Any integer | Random | Determines the random sequence for the tree. The same seed always produces the same tree given identical settings. Leave blank to use a random seed each time. |
 | **Tree Type** | — | Classic | Growth algorithm (see [Tree Types](#tree-types)). |
 | **Color Palette** | — | Autumn | Visual color scheme for branches and foliage (see [Palettes](#color-palettes)). |
-| **Layers** | 3 – 15 | 8 | Number of branching iterations. Higher values produce larger, denser trees. Very high values with certain settings are automatically clamped to protect memory (see [Memory Safety](#memory-safety)). |
-| **Branch Length** | 5 – 30 | 15 | Starting length of the trunk and primary branches in grid cells. |
+| **Layers** | 3 – 15 | 10 | Number of branching iterations. Higher values produce larger, denser trees. See [Memory Safety](#memory-safety) for the limit on extreme settings. |
+| **Branch Length** | 5 – 30 | 18 | Starting length of the trunk and primary branches in grid cells. |
 | **Branch Angle** | 15° – 75° | 40° | Mean angle of branch divergence from the parent. Higher values produce wider, more spreading trees. |
-| **Leaf Length** | 1 – 10 | 4 | Length of terminal leaf clusters. |
+| **Leaf Length** | 1 – 10 | 5 | Length of terminal leaf clusters. |
 
 ### Appearance
 
@@ -39,7 +39,7 @@ Open `ledbonsai.html` in any modern web browser. A tree generates automatically 
 | **Glow intensity** | Toggles the CSS text-shadow glow effect on all lit LEDs. |
 | **Show fruit** | Toggles fruit / flower clusters (berries, blossoms, cones, catkins, or snow depending on palette). |
 | **Unlit panel** | Shows dimly visible unlit LED dots in the background, simulating a real LED matrix panel. Off by default. |
-| **Canvas background** | Sets the background color behind the tree: Dark grey (default), Black, White, or Old parchment. |
+| **Canvas background** | Sets the background color behind the tree: Dark grey, Black (default), White, or Old parchment. |
 
 ### Pot
 
@@ -92,7 +92,7 @@ All currently-enabled types are included in the **🎰 Randomize All** rotation.
 
 ### Architecture note
 
-Tree types are implemented as subclasses of a common `Tree` base class. Each type can optionally declare a `rootYOffset()` to request additional vertical canvas space above the pot — used by Cascade to ensure room for the falling branches below. Adding new types only requires a new class and a one-line entry in the `TREE_CLASSES` array.
+Tree types are implemented as subclasses of a common `Tree` base class. Each type can optionally declare a `rootYOffset()` to request additional vertical canvas space above the pot — used by Cascade to ensure room for the falling branches below. Adding a type only requires a new class and a one-line entry in `TREE_REGISTRY`; the picker, randomize rotation and pin labels follow from it. Palettes work the same way through `COLOR_PALETTES`.
 
 ---
 
@@ -245,9 +245,9 @@ Click **Export…** to save the current tree as a file.
 
 ## Memory Safety
 
-Very large trees can generate substantial HTML strings during animation. LEDBonsai automatically estimates the render cost of the requested parameters before generating. If the estimated memory usage would exceed approximately 1 GB of total allocated strings, the **Layers** value is silently clamped downward until the estimate is safe. The Layers slider updates to reflect the clamped value, and a warning is logged to the browser console.
+Each layer roughly doubles the number of LED draws, and the grow animation queues one step per draw. LEDBonsai estimates that count before generating and lowers **Layers** if it would exceed one million (the slider updates and a warning is logged to the browser console). Every combination the sliders allow currently fits, so this is a guard against extreme values. [Lite mode](#lite-mode-low-power-displays) uses a tighter limit of 120,000.
 
-This most commonly affects Fibonacci trees at high layer counts with the Unlit Panel option enabled.
+The limit depends only on settings stored in the share URL, so a link gives the same tree with or without animation. Dense trees draw more LEDs per tick, so they take no longer to grow than medium ones.
 
 ---
 
@@ -317,6 +317,7 @@ chromium --kiosk "http://your-host/ledbonsai.html?lite=1"
 
 | Version | Changes |
 |---|---|
+| **1.38** | Fixed the layer limit cutting animated Classic and Cascade trees to 9 layers, and share links from Instant mode opening as a different tree; dense trees now grow in the same time as medium ones; palettes and tree types each defined in one place |
 | **1.37** | Lite mode: a tap now blanks the screen immediately and shows the next tree when ready |
 | **1.36** | Lite mode: tap/click anywhere to advance to the next tree; hide the mouse cursor |
 | **1.35** | Added Lite mode (`lite=1`, optional `liteanim=1`): canvas renderer with square LEDs, cheap bloom glow, best-of-N discovery and 300 s auto-advance for low-power displays (Pi Zero 2 W). Non-breaking — full app unchanged |

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LEDBonsai v1.37</title>
+    <title>LEDBonsai v1.38</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiBmaWxsPSIjMTExMTE0Ii8+PHJlY3QgeD0iMTAiIHk9IjI2IiB3aWR0aD0iMTIiIGhlaWdodD0iMiIgcng9IjEiIGZpbGw9IiMzYTNhNGUiLz48cmVjdCB4PSIxMSIgeT0iMjgiIHdpZHRoPSIxMCIgaGVpZ2h0PSIzIiByeD0iMSIgZmlsbD0iIzJlMmUzZSIvPjxyZWN0IHg9IjE1IiB5PSIxOCIgd2lkdGg9IjIiIGhlaWdodD0iOSIgcng9IjEiIGZpbGw9IiMzZDFlMDgiLz48bGluZSB4MT0iMTUuNSIgeTE9IjIzIiB4Mj0iNyIgeTI9IjE2IiBzdHJva2U9IiMzZDFlMDgiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48bGluZSB4MT0iMTYuNSIgeTE9IjIyIiB4Mj0iMjUiIHkyPSIxNSIgc3Ryb2tlPSIjM2QxZTA4IiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGNpcmNsZSBjeD0iNiIgY3k9IjEzIiByPSI1LjUiIGZpbGw9IiNjYzIyMDAiLz48Y2lyY2xlIGN4PSIyNSIgY3k9IjEyIiByPSI1IiBmaWxsPSIjZGQ1NTAwIi8+PGNpcmNsZSBjeD0iMTUiIGN5PSI4IiByPSI2LjUiIGZpbGw9IiNmZmFhMDAiLz48L3N2Zz4=">
     <style>
         * {
@@ -1235,12 +1235,7 @@
             <div class="control-group">
                 <label for="tree-type">Tree Type</label>
                 <select id="tree-type">
-                    <option value="0">Classic</option>
-                    <option value="1">Fibonacci</option>
-                    <option value="2">Offset Fibonacci</option>
-                    <option value="3">Random Fibonacci</option>
-                    <!-- <option value="4">Literati</option> -- disabled: too sparse in the LED-dot medium -->
-                    <option value="5">Cascade</option>
+                    <!-- options are built from TREE_REGISTRY -->
                 </select>
             </div>
 
@@ -1448,7 +1443,7 @@
                 Inspired by <a href="https://github.com/Ben-Edwards44/PyBonsai" target="_blank" rel="noopener">PyBonsai</a>
                 &amp; <a href="https://github.com/mhzawadi/homebrew-cbonsai" target="_blank" rel="noopener">cbonsai</a>
             </div>
-            <div class="credit" style="margin-top:0.35rem;font-size:0.7rem;color:#333;">v1.37</div>
+            <div class="credit" style="margin-top:0.35rem;font-size:0.7rem;color:#333;">v1.38</div>
         </aside>
 
         <main class="display-area bg-black">
@@ -1796,6 +1791,7 @@
         class AnimationQueue {
             constructor() {
                 this.queue = [];
+                this.head  = 0;     // next action to run (cheaper than shift() on a long queue)
                 this.isRunning = false;
                 this.isStopped = false;
                 this.isPaused  = false;
@@ -1809,6 +1805,7 @@
                 this.isRunning = false;
                 this.isPaused  = false;
                 this.queue = [];
+                this.head  = 0;
             }
 
             reset() {
@@ -1823,15 +1820,16 @@
 
             async run(delayMs, batchSize, onUpdate, genId) {
                 this.isRunning = true;
-                while (this.queue.length > 0 && !this.isStopped && genId === this.generationId) {
+                while (this.head < this.queue.length && !this.isStopped && genId === this.generationId) {
                     // Spin-wait while paused (check every 100ms)
                     while (this.isPaused && !this.isStopped && genId === this.generationId) {
                         await new Promise(resolve => setTimeout(resolve, 100));
                     }
                     if (this.isStopped || genId !== this.generationId) break;
 
-                    for (let i = 0; i < batchSize && this.queue.length > 0; i++) {
-                        const action = this.queue.shift();
+                    for (let i = 0; i < batchSize && this.head < this.queue.length; i++) {
+                        const action = this.queue[this.head];
+                        this.queue[this.head++] = null;   // release as we go
                         action();
                     }
                     onUpdate();
@@ -1840,6 +1838,8 @@
                     }
                 }
                 if (genId === this.generationId) {
+                    this.queue = [];
+                    this.head  = 0;
                     this.isRunning = false;
                 }
             }
@@ -1895,6 +1895,7 @@
         const COLOR_PALETTES = {
             autumn: {
                 name: 'Autumn',
+                swatches: ['rgb(97,82,72)', 'rgb(55,160,55)', 'rgb(55,160,55)', 'rgb(55,160,55)'],
                 branch: { r: [80, 115], g: [70, 95], b: [60, 85] },
                 leaves: [
                     { r: [30, 80], g: [120, 200], b: [30, 80] }
@@ -1911,6 +1912,7 @@
             },
             cherry: {
                 name: 'Cherry Blossom',
+                swatches: ['rgb(110,70,60)', 'rgb(195,95,115)', 'rgb(237,120,140)','rgb(255,255,245)'],
                 branch: { r: [90, 130], g: [60, 80], b: [50, 70] },
                 barkStyle: 'lenticels',
                 barkMarks: { r: [160, 200], g: [130, 165], b: [125, 160] },
@@ -1935,6 +1937,7 @@
             },
             juniper: {
                 name: 'Juniper',
+                swatches: ['rgb(110,90,80)', 'rgb(67,152,107)', 'rgb(85,170,117)', 'rgb(72,140,112)'],
                 branch: { r: [90, 130], g: [80, 100], b: [70, 90] },
                 barkStyle: 'furrows',
                 barkMarks: { r: [50, 75], g: [45, 65], b: [35, 55] },
@@ -1955,6 +1958,7 @@
             },
             winter: {
                 name: 'Winter Spruce',
+                swatches: ['rgb(95,70,60)', 'rgb(50,105,65)', 'rgb(80,130,85)', 'rgb(220,235,247)'],
                 branch: { r: [80, 110], g: [60, 80], b: [50, 70] },
                 leaves: [
                     { r: [30, 70],   g: [80, 130],  b: [50, 80]   },
@@ -1974,6 +1978,7 @@
             },
             maple: {
                 name: 'Autumn Maple',
+                swatches: ['rgb(105,70,50)', 'rgb(255,75,15)', 'rgb(255,160,15)', 'rgb(215,100,35)'],
                 branch: { r: [90, 120], g: [60, 80], b: [40, 60] },
                 barkStyle: 'flake',
                 barkMarks: { r: [130, 165], g: [95, 125], b: [65, 95] },
@@ -1995,6 +2000,7 @@
             },
             willow: {
                 name: 'Weeping Willow',
+                swatches: ['rgb(140,115,75)', 'rgb(165,200,105)','rgb(125,180,90)', 'rgb(180,217,120)'],
                 branch: { r: [120, 160], g: [100, 130], b: [60, 90] },
                 leaves: [
                     { r: [140, 190], g: [180, 220], b: [80, 130]  },
@@ -2013,6 +2019,7 @@
             },
             birch: {
                 name: 'Birch',
+                swatches: ['rgb(235,230,215)','rgb(75,165,70)', 'rgb(115,185,80)', 'rgb(95,172,75)'],
                 branch: { r: [220, 250], g: [215, 245], b: [200, 230] },
                 barkStyle: 'marks',
                 barkMarks: { r: [50, 90], g: [50, 85], b: [45, 75] },
@@ -2033,6 +2040,7 @@
             },
             jacaranda: {
                 name: 'Jacaranda',
+                swatches: ['rgb(117,100,95)', 'rgb(160,125,200)','rgb(180,145,220)','rgb(90,140,80)'],
                 branch: { r: [100, 135], g: [85, 115], b: [80, 110] },
                 leaves: [
                     { r: [140, 180], g: [100, 150], b: [180, 220] },
@@ -2054,6 +2062,7 @@
             },
             wisteria: {
                 name: 'Wisteria',
+                swatches: ['rgb(127,110,100)','rgb(95,152,82)', 'rgb(180,162,222)','rgb(200,182,237)'],
                 branch: { r: [110, 145], g: [95, 125], b: [85, 115] },
                 leaves: [
                     { r: [70, 120],  g: [130, 175], b: [60, 105]  },
@@ -2075,6 +2084,7 @@
             },
             winterbare: {
                 name: 'Winter (Bare)',
+                swatches: ['rgb(110,70,60)', 'rgb(110,70,60)', 'rgb(120,78,65)', 'rgb(130,85,68)'],
                 bare: true,
                 branch: { r: [90, 130], g: [60, 80], b: [50, 70] },
                 leaves: [],
@@ -2090,6 +2100,7 @@
             },
             sakuranight: {
                 name: 'Sakura Night',
+                swatches: ['rgb(67,50,60)', 'rgb(217,80,132)', 'rgb(240,102,155)','rgb(255,190,217)'],
                 branch: { r: [55, 80], g: [40, 60], b: [50, 70] },
                 barkStyle: 'lenticels',
                 barkMarks: { r: [90, 120], g: [70, 95], b: [80, 105] },
@@ -2112,6 +2123,7 @@
             },
             bioluminescent: {
                 name: 'Bioluminescent',
+                swatches: ['rgb(15,40,55)', 'rgb(0,165,185)', 'rgb(20,220,240)', 'rgb(80,245,255)'],
                 branch: { r: [36, 56], g: [48, 73], b: [63, 93] },
                 barkStyle: 'furrows',
                 barkMarks: { r: [26, 40], g: [38, 58], b: [53, 76] },
@@ -2134,6 +2146,7 @@
             },
             fog: {
                 name: 'Fog',
+                swatches: ['rgb(110,112,118)','rgb(145,150,158)','rgb(175,178,185)','rgb(212,214,218)'],
                 branch: { r: [95, 125], g: [100, 130], b: [108, 138] },
                 leaves: [
                     { r: [130, 165], g: [140, 175], b: [150, 185] },
@@ -2152,6 +2165,7 @@
             },
             spring: {
                 name: 'Spring',
+                swatches: ['rgb(148,135,110)','rgb(145,225,80)', 'rgb(205,248,120)','rgb(250,255,210)'],
                 branch: { r: [130, 165], g: [120, 150], b: [100, 130] },
                 barkStyle: 'lenticels',
                 barkMarks: { r: [170, 205], g: [160, 195], b: [140, 175] },
@@ -2175,6 +2189,7 @@
             },
             midnight: {
                 name: 'Midnight',
+                swatches: ['rgb(30,35,75)', 'rgb(35,75,150)', 'rgb(65,105,195)', 'rgb(215,228,252)'],
                 branch: { r: [48, 73],  g: [53, 78],  b: [88, 123] },
                 barkStyle: 'furrows',
                 barkMarks: { r: [36, 56], g: [40, 62], b: [68, 96] },
@@ -2197,6 +2212,7 @@
             },
             dusk: {
                 name: 'Dusk',
+                swatches: ['rgb(130,85,60)', 'rgb(160,70,145)', 'rgb(235,115,100)','rgb(255,200,65)'],
                 branch: { r: [115, 150], g: [75, 105], b: [55, 85] },
                 leaves: [
                     { r: [130, 175], g: [50,  95],  b: [130, 175] },
@@ -2217,6 +2233,7 @@
             },
             ember: {
                 name: 'Ember',
+                swatches: ['rgb(50,22,14)', 'rgb(170,35,10)', 'rgb(245,120,10)', 'rgb(255,235,50)'],
                 branch: { r: [63, 90],  g: [40, 60],  b: [36, 53] },
                 barkStyle: 'furrows',
                 barkMarks: { r: [43, 66], g: [30, 46], b: [26, 40] },
@@ -2238,6 +2255,29 @@
                 }
             }
         };
+
+        // Every palette the app offers, in picker order: alphabetical, Monochrome last.
+        // Derived from COLOR_PALETTES, so adding an entry there is all a new palette
+        // needs (picker, randomize rotation and pin labels follow). `swatches` is
+        // optional; without it the picker dots come from the bark and leaf colors.
+        const PALETTE_LIST = [
+            ...Object.entries(COLOR_PALETTES)
+                .map(([key, p]) => ({ key, name: p.name, swatches: p.swatches || deriveSwatches(p) }))
+                .sort((a, b) => a.name.localeCompare(b.name)),
+            { key: 'monochrome', name: 'Monochrome',
+              swatches: ['#39ff14', '#ffaa00', '#00ffff', '#ff1493', '#ff3333', '#ffffff', '#cc66ff'] },
+        ];
+
+        function paletteInfo(key) {
+            return PALETTE_LIST.find(p => p.key === key) || { key, name: key, swatches: [] };
+        }
+
+        // Picker dots for a palette: bark plus three leaf colors spread over its range.
+        function deriveSwatches(p) {
+            const mid = c => `rgb(${['r', 'g', 'b'].map(k => Math.round((c[k][0] + c[k][1]) / 2)).join(',')})`;
+            const n = p.leaves.length;
+            return [mid(p.branch), ...(n ? [0, 0.5, 1].map(t => mid(p.leaves[Math.round(t * (n - 1))])) : [])];
+        }
 
         // ============================================
         // Quality Scoring (v2 — fitted to 600 human 1–5 ratings)
@@ -2919,9 +2959,7 @@
         // LiteratiTree is DISABLED — it looks too sparse/boring in the LED-dot
         // medium. The class is kept (commented out) for possible future use.
         // To re-enable: remove the block-comment markers around this class,
-        // restore the LiteratiTree entry at index 4 in BOTH TREE_CLASSES arrays,
-        // uncomment the <option value="4">Literati</option> in the tree-type
-        // <select>, and add '4' back to the TREE_TYPES randomize rotation.
+        // and point the id 4 entry in TREE_REGISTRY at it (dropping `disabled`).
         /*
         // ============================================
         // Literati (Bunjin) Tree
@@ -3263,34 +3301,37 @@
         }
 
         // ============================================
-        // Memory Safety: Render Budget Estimation
-        //
-        // The primary RAM hazard is not the animated dot closures (which are small),
-        // but the HTML strings produced by render() on every animation tick.
-        //
-        // In animated mode, render() is called after each batch of dots is drawn.
-        // It iterates the ENTIRE bounding box of the tree:
-        //   • Lit cells  → <span style="color:rgb(…);text-shadow:…">●</span>  ≈105 bytes
-        //   • Unlit cells → <span style="color:#…">·</span>                   ≈42 bytes
-        //   • Empty cells → ' '                                                ≈1 byte
-        //
-        // Large Classic trees (L=12+) and wide Fibonacci trees with many layers can
-        // accumulate gigabytes of render strings during animation faster than GC can
-        // reclaim them, producing OOM on memory-constrained systems.
-        //
-        // Fix: estimate worst-case total render bytes and clamp layers until safe.
-        //
-        // Budget rationale: on a 512MB system, ~400MB is available to the browser.
-        // The render string pipeline may hold 2–3 frames in flight at once (string
-        // building, innerHTML assignment, layout). We target a 1GB total-allocated
-        // budget assuming V8 GC can maintain <400MB live at any given moment.
+        // Tree Type Registry
+        // The single list of tree types: the picker, randomize rotation, pin labels and
+        // both generation paths read from it. `id` is the `type` URL parameter, so never
+        // renumber or reuse one. `disabled` types stay out of the picker and rotation
+        // but still resolve, so old links keep working.
         // ============================================
+        const TREE_REGISTRY = [
+            { id: 0, name: 'Classic',          cls: ClassicTree },
+            { id: 1, name: 'Fibonacci',        cls: FibonacciTree },
+            { id: 2, name: 'Offset Fibonacci', cls: OffsetFibTree },
+            { id: 3, name: 'Random Fibonacci', cls: RandomOffsetFibTree },
+            { id: 4, name: 'Literati',         cls: ClassicTree, disabled: true },  // too sparse; draws Classic
+            { id: 5, name: 'Cascade',          cls: CascadeTree },
+        ];
 
-        const RENDER_BYTES_LIT   = 105;  // bytes per lit LED span in render() output
-        const RENDER_BYTES_UNLIT = 42;   // bytes per unlit panel dot span
-        const RENDER_BYTES_EMPTY = 1;    // bytes per empty cell (space char)
-        const RENDER_BUDGET      = 1024 * 1024 * 1024;  // 1 GB total-allocated budget
-        const EST_BATCH_SIZE     = 6;    // assumed batch size for render-call count estimate
+        function treeTypeFor(id) {
+            return TREE_REGISTRY.find(t => t.id === id) || TREE_REGISTRY[0];
+        }
+
+        // ============================================
+        // Layer Limit
+        // Each layer roughly doubles the number of LED draws, and animated mode queues
+        // one small closure per draw. The limit caps that queue. It depends only on
+        // settings that travel in the share URL (never on Instant mode or the unlit
+        // panel), so a link shows the same tree whichever way it is viewed.
+        // ============================================
+        const DOT_BUDGET = 1000000;  // estimated LED draws per tree
+
+        // Trees with more draws than this animate proportionally more LEDs per tick,
+        // so a dense tree takes no longer to grow than a medium one.
+        const ANIM_FULL_DETAIL_DOTS = 8000;
 
         function estimateTreeMetrics(options) {
             const { treeType, layers, startLen, leafLen } = options;
@@ -3338,44 +3379,19 @@
                 totalDots += fib[layers + 1] * NUM_LEAVES * leafLen;
             }
 
-            // Bounding box: upper bound = sum of all branch lengths × max trig component
-            // (assumes all branches fan out maximally in both directions)
-            let totalLen = 0, l = startLen;
-            for (let k = 1; k <= layers; k++) { totalLen += l; l *= LEN_SCALE; }
-            const bboxWidth  = Math.ceil(totalLen * Math.abs(Math.sin(ANGLE)) * 2) + 30;
-            const bboxHeight = Math.ceil(totalLen * Math.abs(Math.cos(ANGLE))) + 30;
-
-            return { totalDots, bboxWidth, bboxHeight };
+            return { totalDots };
         }
 
-        function estimateTotalRenderBytes(options) {
-            const { totalDots, bboxWidth, bboxHeight } = estimateTreeMetrics(options);
-            const bboxArea       = bboxWidth * bboxHeight;
-            const emptyBytes     = options.unlitPanel ? RENDER_BYTES_UNLIT : RENDER_BYTES_EMPTY;
-            const bytesPerRender = totalDots * RENDER_BYTES_LIT
-                                 + Math.max(0, bboxArea - totalDots) * emptyBytes;
-            const totalRenders   = options.instant ? 1 : Math.ceil(totalDots / EST_BATCH_SIZE);
-            const totalBytes     = totalRenders * bytesPerRender;
-            return { totalDots, bboxWidth, bboxHeight, bboxArea, bytesPerRender, totalBytes };
-        }
-
-        // Find the largest layer count (≤ requested) that keeps render budget under limit.
-        // Returns { layers, clamped, metrics }.
-        function safeLayerCount(options) {
-            const est = estimateTotalRenderBytes(options);
-            if (est.totalBytes <= RENDER_BUDGET) {
-                return { layers: options.layers, clamped: false, metrics: est };
-            }
-            for (let l = options.layers - 1; l >= 3; l--) {
-                const t = estimateTotalRenderBytes(Object.assign({}, options, { layers: l }));
-                if (t.totalBytes <= RENDER_BUDGET) {
-                    return { layers: l, clamped: true, metrics: t };
+        // Find the largest layer count (≤ requested) whose estimated draws fit the budget.
+        // Returns { layers, clamped, totalDots }.
+        function safeLayerCount(options, budget = DOT_BUDGET) {
+            for (let layers = options.layers; ; layers--) {
+                const { totalDots } = estimateTreeMetrics({ ...options, layers });
+                if (totalDots <= budget || layers <= 3) {
+                    return { layers, clamped: layers !== options.layers, totalDots };
                 }
             }
-            return { layers: 3, clamped: true,
-                     metrics: estimateTotalRenderBytes(Object.assign({}, options, { layers: 3 })) };
         }
-
 
         // ============================================
         // Lite mode (?lite=1) — canvas renderer for low-power devices (Pi Zero 2 W)
@@ -3407,10 +3423,6 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
             angle:     40,
             leafLen:   5,
         };
-
-        // All palette keys (for randomize)
-        const PALETTE_KEYS = ['autumn', 'maple', 'cherry', 'willow', 'juniper', 'winter', 'birch', 'jacaranda', 'wisteria', 'winterbare', 'sakuranight', 'bioluminescent', 'fog', 'spring', 'midnight', 'dusk', 'ember', 'monochrome'];
-        const TREE_TYPES   = ['0', '1', '2', '3', '5'];   // '4' = Literati (disabled)
 
         // ============================================
         // Main Application
@@ -3471,6 +3483,7 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                 this.liteToken = 0;      // bumped per render so stale animations stop
                 if (this.lite) this.initLite();
 
+                this.buildTreeTypePicker();
                 this.buildPalettePicker();
                 this.bindControls();
                 this.bindEvents();
@@ -3481,45 +3494,19 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                 }
             }
 
+            // Fill the Tree Type <select> from TREE_REGISTRY.
+            buildTreeTypePicker() {
+                const select = document.getElementById('tree-type');
+                TREE_REGISTRY.filter(t => !t.disabled).forEach(t => select.add(new Option(t.name, t.id)));
+                select.value = DEFAULTS.treeType;
+            }
+
             // ── Palette Picker ──────────────────────────────────────────────
 
-            // Representative swatch colors for each palette: [branch, leaf1, leaf2, leaf3]
-            static PALETTE_SWATCHES = {
-                autumn:         ['rgb(97,82,72)',   'rgb(55,160,55)',  'rgb(55,160,55)',  'rgb(55,160,55)'  ],
-                maple:          ['rgb(105,70,50)',  'rgb(255,75,15)',  'rgb(255,160,15)', 'rgb(215,100,35)' ],
-                cherry:         ['rgb(110,70,60)',  'rgb(195,95,115)', 'rgb(237,120,140)','rgb(255,255,245)'],
-                willow:         ['rgb(140,115,75)', 'rgb(165,200,105)','rgb(125,180,90)', 'rgb(180,217,120)'],
-                juniper:        ['rgb(110,90,80)',  'rgb(67,152,107)', 'rgb(85,170,117)', 'rgb(72,140,112)' ],
-                winter:         ['rgb(95,70,60)',   'rgb(50,105,65)',  'rgb(80,130,85)',  'rgb(220,235,247)'],
-                birch:          ['rgb(235,230,215)','rgb(75,165,70)',  'rgb(115,185,80)', 'rgb(95,172,75)'  ],
-                jacaranda:      ['rgb(117,100,95)', 'rgb(160,125,200)','rgb(180,145,220)','rgb(90,140,80)'  ],
-                wisteria:       ['rgb(127,110,100)','rgb(95,152,82)',  'rgb(180,162,222)','rgb(200,182,237)'],
-                winterbare:     ['rgb(110,70,60)',  'rgb(110,70,60)',  'rgb(120,78,65)',  'rgb(130,85,68)'  ],
-                sakuranight:    ['rgb(67,50,60)',   'rgb(217,80,132)', 'rgb(240,102,155)','rgb(255,190,217)'],
-                bioluminescent: ['rgb(15,40,55)',   'rgb(0,165,185)',  'rgb(20,220,240)', 'rgb(80,245,255)' ],
-                fog:            ['rgb(110,112,118)','rgb(145,150,158)','rgb(175,178,185)','rgb(212,214,218)'],
-                spring:         ['rgb(148,135,110)','rgb(145,225,80)', 'rgb(205,248,120)','rgb(250,255,210)'],
-                midnight:       ['rgb(30,35,75)',   'rgb(35,75,150)',  'rgb(65,105,195)', 'rgb(215,228,252)'],
-                dusk:           ['rgb(130,85,60)',  'rgb(160,70,145)', 'rgb(235,115,100)','rgb(255,200,65)' ],
-                ember:          ['rgb(50,22,14)',   'rgb(170,35,10)',  'rgb(245,120,10)', 'rgb(255,235,50)' ],
-                monochrome:     ['#39ff14', '#ffaa00', '#00ffff', '#ff1493', '#ff3333', '#ffffff', '#cc66ff'],
-            };
 
             buildPalettePicker() {
                 const dropdown = document.getElementById('palette-dropdown');
-                const order = ['autumn','maple','birch','bioluminescent','cherry','dusk','ember','fog','jacaranda','juniper','midnight','sakuranight','spring','willow','winterbare','winter','wisteria','monochrome'];
-                const names  = {
-                    autumn: 'Autumn', maple: 'Autumn Maple', cherry: 'Cherry Blossom',
-                    willow: 'Weeping Willow', juniper: 'Juniper', winter: 'Winter Spruce',
-                    birch: 'Birch', jacaranda: 'Jacaranda', wisteria: 'Wisteria',
-                    winterbare: 'Winter (Bare)', sakuranight: 'Sakura Night',
-                    bioluminescent: 'Bioluminescent', fog: 'Fog', spring: 'Spring',
-                    midnight: 'Midnight', dusk: 'Dusk', ember: 'Ember',
-                    monochrome: 'Monochrome'
-                };
-
-                order.forEach(key => {
-                    const swatches = LEDBonsai.PALETTE_SWATCHES[key] || [];
+                PALETTE_LIST.forEach(({ key, name: label, swatches }) => {
                     const row = document.createElement('div');
                     row.className = 'palette-option';
                     row.dataset.value = key;
@@ -3536,7 +3523,7 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
 
                     const name = document.createElement('span');
                     name.className = 'palette-option-name';
-                    name.textContent = names[key];
+                    name.textContent = label;
 
                     row.appendChild(swatchGroup);
                     row.appendChild(name);
@@ -3571,22 +3558,14 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
             }
 
             setPalette(key) {
-                const names = {
-                    autumn: 'Autumn', maple: 'Autumn Maple', cherry: 'Cherry Blossom',
-                    willow: 'Weeping Willow', juniper: 'Juniper', winter: 'Winter Spruce',
-                    birch: 'Birch', jacaranda: 'Jacaranda', wisteria: 'Wisteria',
-                    winterbare: 'Winter (Bare)', sakuranight: 'Sakura Night',
-                    bioluminescent: 'Bioluminescent', fog: 'Fog', spring: 'Spring',
-                    midnight: 'Midnight', dusk: 'Dusk', ember: 'Ember',
-                    monochrome: 'Monochrome'
-                };
+                const info = paletteInfo(key);
                 // Update hidden input
                 document.getElementById('color-palette').value = key;
                 // Update trigger display
-                document.getElementById('palette-trigger-name').textContent = names[key] || key;
+                document.getElementById('palette-trigger-name').textContent = info.name;
                 const swatchContainer = document.getElementById('palette-trigger-swatches');
                 swatchContainer.innerHTML = '';
-                (LEDBonsai.PALETTE_SWATCHES[key] || []).forEach(c => {
+                info.swatches.forEach(c => {
                     const dot = document.createElement('span');
                     dot.className = 'palette-trigger-swatch';
                     dot.style.background = c;
@@ -3641,14 +3620,11 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                 // Build a friendly label from current palette + tree type
                 const paletteKey  = document.getElementById('color-palette').value;
                 const treeTypeVal = parseInt(document.getElementById('tree-type').value);
-                const treeNames   = ['Classic', 'Fibonacci', 'Offset Fib', 'Random Fib', 'Literati', 'Cascade'];
-                const paletteName = (COLOR_PALETTES[paletteKey] && COLOR_PALETTES[paletteKey].name)
-                    ? COLOR_PALETTES[paletteKey].name
-                    : paletteKey.charAt(0).toUpperCase() + paletteKey.slice(1);
-                const label = `${paletteName} · ${treeNames[treeTypeVal] || 'Tree'}`;
+                const paletteName = paletteInfo(paletteKey).name;
+                const label = `${paletteName} · ${treeTypeFor(treeTypeVal).name}`;
 
                 // Collect palette swatches
-                const swatches = LEDBonsai.PALETTE_SWATCHES[paletteKey] || [];
+                const swatches = paletteInfo(paletteKey).swatches;
 
                 const seed = document.getElementById('seed').value || '?';
 
@@ -4615,11 +4591,11 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                 document.getElementById('seed').value = '';
 
                 // Tree type — pick randomly
-                const treeType = TREE_TYPES[Math.floor(Math.random() * TREE_TYPES.length)];
-                document.getElementById('tree-type').value = treeType;
+                const types = TREE_REGISTRY.filter(t => !t.disabled);
+                document.getElementById('tree-type').value = types[Math.floor(Math.random() * types.length)].id;
 
                 // Palette — pick randomly
-                const palette = PALETTE_KEYS[Math.floor(Math.random() * PALETTE_KEYS.length)];
+                const palette = PALETTE_LIST[Math.floor(Math.random() * PALETTE_LIST.length)].key;
                 this.setPalette(palette);
                 // If monochrome, pick a random preset color
                 if (palette === 'monochrome') {
@@ -4679,10 +4655,6 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
             // Pass a DOM element as `statusEl` to receive "Scanning… N/total" updates.
             async discoverTree(statusEl) {
                 const batchSize = parseInt(document.getElementById('discover-batch').value) || 20;
-                const TREE_CLASSES = [ClassicTree, FibonacciTree, OffsetFibTree,
-                                      RandomOffsetFibTree,
-                                      ClassicTree, /* index 4 = Literati (disabled) */
-                                      CascadeTree];
                 let bestScore   = -1;
                 let bestOptions = null;
 
@@ -4690,11 +4662,9 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                     if (statusEl) statusEl.textContent = `Scanning… ${i + 1} / ${batchSize}`;
 
                     this.randomizeAll();
-                    // Clamp layers using the real instant setting (same logic generate() uses),
-                    // then override instant: true just for the silent scan pass.
+                    // Clamp layers exactly as generate() will, so the scored tree is the one shown
                     const rawOptions = this.getOptions();
-                    rawOptions.layers = (this.lite ? this.liteLayerCap(rawOptions)
-                                                   : safeLayerCount(rawOptions)).layers;
+                    rawOptions.layers = this.layerLimit(rawOptions).layers;
                     const options = { ...rawOptions, instant: true };
 
                     // Resolve random pot color without touching the main RNG sequence
@@ -4706,7 +4676,7 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                     // Silent instant-mode generation into a throwaway grid
                     const rng       = new SeededRandom(options.seed);
                     const grid      = new Grid();
-                    const TreeClass = TREE_CLASSES[options.treeType] || ClassicTree;
+                    const TreeClass = treeTypeFor(options.treeType).cls;
                     let rootY       = Tree.BOX_HEIGHT + 4 + TreeClass.rootYOffset(options);
                     if (rootY % 2 !== 0) rootY++;
                     new TreeClass(grid, 0, rootY, options, rng, new AnimationQueue()).draw();
@@ -4800,18 +4770,6 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                 const m   = Math.round(LITE_MARGIN_FRAC * Math.min(W, H));
                 const raw = Math.floor(Math.min((W - 2 * m) / grid.getWidth(), (H - 2 * m) / grid.getHeight()));
                 return { raw, pitch: Math.max(1, Math.min(LITE_MAX_PITCH, raw)) };
-            }
-
-            // Lite mode skips the 1 GB string budget (there are no strings) and
-            // instead caps layers so the estimated dot count stays generation-friendly.
-            liteLayerCap(options) {
-                const start = Math.max(3, options.layers);
-                for (let l = start; l >= 3; l--) {
-                    const est = estimateTotalRenderBytes(Object.assign({}, options, { layers: l, instant: true }));
-                    if (est.totalDots <= LITE_DOT_BUDGET || l === 3) {
-                        return { layers: l, clamped: l !== options.layers, metrics: est };
-                    }
-                }
             }
 
             liteLayout(sc) {
@@ -5371,6 +5329,11 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                 };
             }
 
+            // Lite mode uses a tighter budget, for low-power devices.
+            layerLimit(options) {
+                return safeLayerCount(options, this.lite ? LITE_DOT_BUDGET : DOT_BUDGET);
+            }
+
             async generate() {
                 // If screensaver is running, cancel the pending countdown
                 // (it will reschedule itself after this generation completes if still enabled)
@@ -5394,21 +5357,12 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                 const genId  = this.animQueue.reset();
                 const options = this.getOptions();
 
-                // Memory safety: estimate render string budget and clamp layers if needed.
-                // The main hazard is HTML string generation in render() on every animation tick.
-                // Unlit panel mode + large bounding boxes can produce gigabytes of strings during
-                // animation. We estimate worst-case total render bytes and clamp layers until safe.
+                // Clamp layers if the tree would need too many LED draws
                 if (this.lite) options.instant = true;
-                const safeResult = this.lite ? this.liteLayerCap(options) : safeLayerCount(options);
+                const safeResult = this.layerLimit(options);
                 if (safeResult.clamped) {
-                    const m = safeResult.metrics;
-                    console.warn(
-                        `LEDBonsai: layers clamped from ${options.layers} → ${safeResult.layers} ` +
-                        `to stay within render budget. ` +
-                        `(est. bbox ${m.bboxWidth}×${m.bboxHeight}, ` +
-                        `${m.totalDots.toLocaleString()} dots, ` +
-                        `${(m.totalBytes / 1024 / 1024).toFixed(0)}MB rendered strings)`
-                    );
+                    console.warn(`LEDBonsai: layers clamped from ${options.layers} → ${safeResult.layers} ` +
+                                 `(est. ${safeResult.totalDots.toLocaleString()} LED draws)`);
                     options.layers = safeResult.layers;
                     // Sync the slider UI to the clamped value
                     const layersEl  = document.getElementById('layers');
@@ -5437,12 +5391,7 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                 const rootX = 0;
                 // Resolve tree class before computing rootY so Cascade (and any future
                 // type) can declare how much extra vertical space it needs above the pot.
-                const TREE_CLASSES = [
-                    ClassicTree, FibonacciTree, OffsetFibTree, RandomOffsetFibTree,
-                    ClassicTree, /* index 4 = Literati (disabled) — falls back to Classic */
-                    CascadeTree,
-                ];
-                const TreeClass = TREE_CLASSES[options.treeType] || ClassicTree;
+                const TreeClass = treeTypeFor(options.treeType).cls;
                 let rootY = Tree.BOX_HEIGHT + 4 + TreeClass.rootYOffset(options);
                 if (rootY % 2 !== 0) rootY++;
 
@@ -5524,6 +5473,8 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                         delay     = 1;
                         batchSize = Math.round(4 + (s - 71) * (8 / 29));
                     }
+
+                    batchSize = Math.ceil(batchSize * Math.max(1, this.animQueue.queue.length / ANIM_FULL_DETAIL_DOTS));
 
                     // The renderHook paints cells incrementally, so the per-tick
                     // callback no longer re-renders the whole grid.
