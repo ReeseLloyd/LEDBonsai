@@ -1,5 +1,5 @@
 # LEDBonsai — Documentation
-**Version 1.39**
+**Version 1.40**
 
 LEDBonsai is a single-file, self-contained HTML application that generates procedural bonsai trees rendered as glowing LED dot-matrix displays. Trees are deterministic — any tree can be exactly reproduced from its seed and settings. No server, no dependencies, no installation required.
 
@@ -66,7 +66,7 @@ When enabled, LEDBonsai automatically generates a new random tree at a set inter
 
 ### Seed Discovery
 
-Seed discovery silently generates a batch of random trees, scores each one for visual interest (complexity, proportions, spread, and density), and surfaces the highest-scoring candidate.
+Seed discovery silently generates a batch of random trees, scores each one (readable trunk, openness, size and cohesion, checked against 600 human ratings), and surfaces the best candidate. Each tree is compared with others of its own type, so discovery shows a mix of types.
 
 | Control | Range | Default | Description |
 |---|---|---|---|
@@ -78,7 +78,7 @@ Seed discovery silently generates a batch of random trees, scores each one for v
 
 ## Tree Types
 
-Six tree types are implemented. Five are currently selectable; **Literati is disabled** in this build (it looks too sparse in the LED-dot medium). Its code is retained, commented out, and can be re-enabled later.
+Eight tree types are implemented. Seven are currently selectable; **Literati is disabled** in this build (it looks too sparse in the LED-dot medium). Its code is retained, commented out, and can be re-enabled later.
 
 | Type | Description |
 |---|---|
@@ -88,6 +88,8 @@ Six tree types are implemented. Five are currently selectable; **Literati is dis
 | **Random Fibonacci** | Fibonacci branching with fully randomized growth-point positions along each branch rather than strictly at the tips. Produces the most naturalistic and unpredictable results. |
 | **Literati** *(disabled)* | Inspired by the formal Japanese *bunjin* (literati) bonsai style. A thin trunk meanders dramatically with each layer. Branching is suppressed in the lower half of the tree and sparse near the apex, concentrating foliage into a few expressive clusters at the top. Looks painterly and minimal compared to the denser types. |
 | **Cascade** | Inspired by the *kengai* (cascade) bonsai style. The pot is positioned near the top of the composition; the trunk and branches lean strongly to one side and arc downward, with foliage falling below the pot rim. A short upward "back branch" on the opposite side appears in most seeds, providing the compositional balance characteristic of authentic Kengai style. The cascade direction (left or right) and the height at which the trunk emerges from the pot are both randomized per seed. |
+| **Cloud Pads** | The classic informal-upright silhouette: a thick S-curved trunk with alternating branches, each carrying a flat-bottomed cloud of foliage, and open space between them. Layers sets the number of branches, Branch Angle their droop, Leaf Length the depth of the pads. |
+| **Windswept** | Inspired by the *fukinagashi* style: a slanting trunk with all foliage streaming one way, as if shaped by a coastal wind. Layers sets the number of branches, Branch Angle the lean, Leaf Length how far the foliage streams. |
 
 All currently-enabled types are included in the **🎰 Randomize All** rotation.
 
@@ -156,7 +158,7 @@ Click the 📋 button to copy the URL to the clipboard.
 | Parameter | Description |
 |---|---|
 | `seed` | Tree seed integer |
-| `type` | Tree type (0–5) |
+| `type` | Tree type (0–7) |
 | `layers` | Layer count |
 | `len` | Branch length |
 | `angle` | Branch angle |
@@ -340,6 +342,7 @@ chromium --kiosk "http://your-host/ledbonsai.html?lite=1"
 
 | Version | Changes |
 |---|---|
+| **1.40** | Added Cloud Pads and Windswept tree types; discovery now credits leaning trunks and compares each tree with its own type, so it shows a balanced mix |
 | **1.39** | Added Leaf Shading (gradient, clustered, lit from above; `shade` parameter) and eight palettes: Aurora, Deep-Sea Coral, Flowering Plum, Ginkgo, Handheld Green, Sumi Ink, Synthwave, Ukiyo-e |
 | **1.38** | Fixed the layer limit cutting animated Classic and Cascade trees to 9 layers, and share links from Instant mode opening as a different tree; dense trees now grow in the same time as medium ones; palettes and tree types each defined in one place |
 | **1.37** | Lite mode: a tap now blanks the screen immediately and shows the next tree when ready |

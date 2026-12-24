@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LEDBonsai v1.39</title>
+    <title>LEDBonsai v1.40</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiBmaWxsPSIjMTExMTE0Ii8+PHJlY3QgeD0iMTAiIHk9IjI2IiB3aWR0aD0iMTIiIGhlaWdodD0iMiIgcng9IjEiIGZpbGw9IiMzYTNhNGUiLz48cmVjdCB4PSIxMSIgeT0iMjgiIHdpZHRoPSIxMCIgaGVpZ2h0PSIzIiByeD0iMSIgZmlsbD0iIzJlMmUzZSIvPjxyZWN0IHg9IjE1IiB5PSIxOCIgd2lkdGg9IjIiIGhlaWdodD0iOSIgcng9IjEiIGZpbGw9IiMzZDFlMDgiLz48bGluZSB4MT0iMTUuNSIgeTE9IjIzIiB4Mj0iNyIgeTI9IjE2IiBzdHJva2U9IiMzZDFlMDgiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48bGluZSB4MT0iMTYuNSIgeTE9IjIyIiB4Mj0iMjUiIHkyPSIxNSIgc3Ryb2tlPSIjM2QxZTA4IiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGNpcmNsZSBjeD0iNiIgY3k9IjEzIiByPSI1LjUiIGZpbGw9IiNjYzIyMDAiLz48Y2lyY2xlIGN4PSIyNSIgY3k9IjEyIiByPSI1IiBmaWxsPSIjZGQ1NTAwIi8+PGNpcmNsZSBjeD0iMTUiIGN5PSI4IiByPSI2LjUiIGZpbGw9IiNmZmFhMDAiLz48L3N2Zz4=">
     <style>
         * {
@@ -1450,7 +1450,7 @@
                 Inspired by <a href="https://github.com/Ben-Edwards44/PyBonsai" target="_blank" rel="noopener">PyBonsai</a>
                 &amp; <a href="https://github.com/mhzawadi/homebrew-cbonsai" target="_blank" rel="noopener">cbonsai</a>
             </div>
-            <div class="credit" style="margin-top:0.35rem;font-size:0.7rem;color:#333;">v1.39</div>
+            <div class="credit" style="margin-top:0.35rem;font-size:0.7rem;color:#333;">v1.40</div>
         </aside>
 
         <main class="display-area bg-black">
@@ -1543,7 +1543,7 @@
                 </ul>
 
                 <h3>Shaping the tree</h3>
-                <p>Choose a <strong>Tree Type</strong> (Classic, the Fibonacci variants, or Cascade) and a <strong>Palette</strong>. <strong>Leaf Shading</strong> decides how its colors are placed: scattered, as a gradient, per foliage mass, or lit from above. The Structure sliders set size and form — Layers, Branch Length, Branch Angle, and Leaf Length — and the Pot and LED Effects sections adjust the planter and glow.</p>
+                <p>Choose a <strong>Tree Type</strong> (Classic, the Fibonacci variants, Cascade, Cloud Pads, or Windswept) and a <strong>Palette</strong>. <strong>Leaf Shading</strong> decides how its colors are placed: scattered, as a gradient, per foliage mass, or lit from above. The Structure sliders set size and form — Layers, Branch Length, Branch Angle, and Leaf Length — and the Pot and LED Effects sections adjust the planter and glow.</p>
 
                 <h3>Focus mode &amp; ambient display</h3>
                 <p>The <strong>⊡</strong> button (top-right) hides all controls and fills the screen — ideal as an ambient display or a Raspberry Pi kiosk. In focus mode you also get pause (⏸), pin (☆), skip (⏭), and fullscreen (⛶); these fade out after a few seconds of no mouse movement. Turn on <strong>Auto-advance</strong> to cycle through new trees on a timer.</p>
@@ -2588,12 +2588,14 @@
         }
 
         // ============================================
-        // Quality Scoring (v2 — fitted to 600 human 1–5 ratings)
+        // Quality Scoring (v3 — checked against 600 human 1–5 ratings)
         // Scores a generated grid 0–1. Strongest signal is a readable central
         // trunk, then openness (not packed solid), a size "sweet spot" (quality
         // peaks in the medium band, NOT at maximum size), foliage cohesion (one
         // connected mass), and low fragmentation. Used by discoverTree() to pick
-        // the best of a batch. Spearman ≈0.46 vs human ratings.
+        // the best of a batch. The trunk term takes the better of two readings: rows
+        // covered near the center line, or the length of thick wood followed from the
+        // pot, so leaning styles count too. Spearman ≈0.51 vs human ratings (v2: 0.47).
         //   score = 0.20*size + 0.35*trunk + 0.15*cohesion + 0.22*openness + 0.08*folCohesion
         // ============================================
         function scoreGrid(grid) {
@@ -2606,12 +2608,17 @@
 
             // Classify cells: foliage set + central-trunk row coverage.
             const foliage = new Set();
+            const thickWood = new Set();
+            let potTop = -Infinity;
             const trunkRows = new Set();
             for (const [key, c] of cells) {
                 const g = c.glowKey || '';
                 if (g.indexOf('leaf') === 0 || g === 'fruit') {
                     foliage.add(key);
+                } else if (g === 'pot') {
+                    potTop = Math.max(potTop, +key.slice(key.indexOf(',') + 1));
                 } else if (g.indexOf('trunk') === 0) {
+                    if (g !== 'trunk_thin') thickWood.add(key);
                     const comma = key.indexOf(',');
                     if (Math.abs(+key.slice(0, comma)) <= 2) trunkRows.add(+key.slice(comma + 1));
                 }
@@ -2639,6 +2646,24 @@
                 return { count, big };
             };
 
+            // Steps from the trunk base to the farthest connected thick wood.
+            const trunkReach = () => {
+                let frontier = [[0, potTop + 1]], steps = 0;
+                const seen = new Set([`0,${potTop + 1}`]);
+                while (frontier.length) {
+                    const next = [];
+                    for (const [x, y] of frontier) {
+                        for (const d of NB) {
+                            const k = (x + d[0]) + ',' + (y + d[1]);
+                            if (thickWood.has(k) && !seen.has(k)) { seen.add(k); next.push([x + d[0], y + d[1]]); }
+                        }
+                    }
+                    if (next.length) steps++;
+                    frontier = next;
+                }
+                return steps;
+            };
+
             const all = componentStats(new Set(cells.keys()));
             const fol = componentStats(foliage);
 
@@ -2647,7 +2672,7 @@
             const size = n < 1800 ? n / 1800
                        : n <= 3000 ? 1.0
                        : Math.max(0.55, 1 - (n - 3000) / 6000);
-            const trunk    = trunkRows.size / h;
+            const trunk    = Math.max(trunkRows.size / h, Math.min(0.75, trunkReach() / h));
             const cohesion = all.big / n;
             const fill     = n / (w * h);
             const openness = 1 - Math.min(1, fill / 0.45);
@@ -3607,23 +3632,250 @@
         }
 
         // ============================================
+        // Styled Trees — shared base for silhouettes composed as a whole (a trunk line,
+        // then branches placed along it) rather than grown by recursive branching.
+        // Every draw consumes the same RNG calls whatever the palette or fruit setting,
+        // so neither changes the tree's shape.
+        // ============================================
+        class StyledTree extends Tree {
+            // Draw a curve given as t => ({x, y}), t in 0–1, tapering from w0 to w1.
+            drawCurve(point, length, w0, w1) {
+                const segments = Math.max(2, Math.round(length / 3));
+                let a = point(0);
+                for (let i = 1; i <= segments; i++) {
+                    const t = i / segments, b = point(t);
+                    this.drawLine(a.x, a.y, b.x, b.y, Math.max(1, Math.round(w0 + (w1 - w0) * t)));
+                    a = b;
+                }
+            }
+
+            // One foliage LED. edge: 0 at the heart of the foliage, 1 at its rim.
+            // Bare palettes have no foliage; they get snow through drawTip() instead.
+            drawFoliage(x, y, edge) {
+                const { palette } = this;
+                const isFruit = this.rng.next() < palette.fruit.chance && this.options.showFruit;
+                const pick = [this.rng.next(), this.rng.next(), this.rng.next(), this.rng.next()];
+                if (palette.bare) return;
+                const color = this.colorFrom(isFruit ? palette.fruit.colors : palette.leaves, pick);
+                const soft  = palette.fruit.style === 'cone' || palette.fruit.style === 'catkin';
+                const glow  = isFruit ? (soft ? 'leaf_medium' : 'fruit')
+                            : !this.options.glowIntensity ? 'leaf_medium'
+                            : edge < 0.4 ? 'leaf_dense' : edge < 0.8 ? 'leaf_medium' : 'leaf_sparse';
+                this.addLED(x, y, color, glow, !isFruit);
+            }
+
+            // Branch tip: snow on bare palettes, nothing otherwise.
+            drawTip(x, y) {
+                const { palette } = this;
+                const snow = this.rng.next() < palette.fruit.chance && this.options.showFruit;
+                const pick = [this.rng.next(), this.rng.next(), this.rng.next(), this.rng.next()];
+                if (palette.bare && snow) this.addLED(x, y, this.colorFrom(palette.fruit.colors, pick), 'leaf_sparse', false);
+            }
+
+            colorFrom(ranges, [which, ...rgb]) {
+                const c = ranges[Math.floor(which * ranges.length)];
+                const v = ['r', 'g', 'b'].map((k, i) => Math.floor(c[k][0] + rgb[i] * (c[k][1] - c[k][0] + 1)));
+                return `rgb(${v.join(', ')})`;
+            }
+
+            addLED(x, y, color, glowKey, isLeaf) {
+                const draw = () => this.grid.setChar(x, y, color, glowKey, false, isLeaf);
+                if (this.options.instant) draw(); else this.animQueue.add(draw);
+            }
+        }
+
+        // ============================================
+        // Cloud Pads Tree
+        // The classic informal-upright silhouette: a thick S-curved trunk with branches
+        // alternating left and right, each carrying a flat-bottomed cloud of foliage,
+        // and open space between the clouds.
+        // Layers sets the number of branches, Branch Angle how far they droop and
+        // Leaf Length how deep the pads are.
+        // ============================================
+        class CloudPadTree extends StyledTree {
+            static FIRST_BRANCH = 0.36;   // height of the lowest branch, as a trunk fraction
+            static LAST_BRANCH  = 0.84;
+
+            draw() {
+                const { rng, options } = this;
+                const height = options.startLen * (1.35 + 0.13 * options.layers);
+                const width  = Math.max(3, Math.min(7, Math.round(options.startLen / 3)));
+                const sway   = height * rng.randFloat(0.07, 0.14) * this.mirrorFlip;
+                const phase  = rng.randFloat(0.85, 1.15);
+                const lean   = height * rng.randFloat(-0.05, 0.05);
+                const trunk  = t => ({
+                    x: this.rootX + sway * Math.sin(2 * Math.PI * t * phase) * (1 - 0.35 * t) + lean * t,
+                    y: this.rootY + height * t,
+                });
+
+                this.drawBox();
+                this.drawTreeBase(width + 2);
+                this.drawCurve(trunk, height, width, 2);
+
+                const count = 2 + Math.round(options.layers * 0.4);
+                let side = this.mirrorFlip;
+                for (let i = 0; i < count; i++) {
+                    const f = count > 1 ? i / (count - 1) : 0;
+                    const t = CloudPadTree.FIRST_BRANCH + rng.randFloat(-0.025, 0.025)
+                            + f * (CloudPadTree.LAST_BRANCH - CloudPadTree.FIRST_BRANCH);
+                    const reach = height * (0.56 - 0.3 * f) * rng.randFloat(0.8, 1.12);
+                    this.drawPadBranch(trunk(t), side, reach, Math.max(1, width - 2 - 2 * f));
+                    side = -side;
+                }
+                const top = trunk(1);
+                this.drawPad(top.x, top.y, height * rng.randFloat(0.2, 0.26));
+            }
+
+            drawPadBranch(from, side, reach, width) {
+                const { rng, options } = this;
+                // Angle from vertical: 40° on the slider is just above horizontal
+                const theta = Math.PI * 0.27 + options.angleMean * 0.75 + rng.normalvariate(0, 0.07);
+                const rise  = reach * Math.cos(theta);
+                const bow   = reach * rng.randFloat(0.05, 0.13);
+                const point = t => ({
+                    x: from.x + side * reach * Math.sin(theta) * t,
+                    y: from.y + rise * t + bow * Math.sin(Math.PI * t),
+                });
+                this.drawCurve(point, reach, width, 1);
+
+                const end = point(1);
+                this.drawPad(end.x, end.y, reach * rng.randFloat(0.42, 0.52));
+                // Long branches carry a second, smaller pad part-way along
+                const mid = point(0.5), size = reach * rng.randFloat(0.2, 0.27);
+                if (reach > options.startLen * 1.15) this.drawPad(mid.x, mid.y + size * 0.3, size);
+            }
+
+            // A cloud of foliage `rx` cells either side of (cx, cy), domed above, flat below.
+            drawPad(cx, cy, rx) {
+                const { rng } = this;
+                rx = Math.max(4, rx);
+                const ry = Math.max(2.5, rx * (0.2 + 0.045 * this.options.leafLen));
+                const lumps = rng.randFloat(1.5, 2.5), shift = rng.randFloat(0, Math.PI);
+
+                // Supporting twigs, visible through gaps and on bare palettes
+                for (let i = -2; i <= 2; i++) {
+                    const tx = cx + i * rx * 0.36, ty = cy + ry * (0.62 - 0.1 * i * i) * rng.randFloat(0.7, 1);
+                    this.drawLine(cx + i * rx * 0.12, cy, tx, ty, 1);
+                    this.drawTip(tx, ty);
+                }
+
+                for (let dx = -Math.ceil(rx); dx <= Math.ceil(rx); dx++) {
+                    const u = dx / rx;
+                    const arc = Math.sqrt(Math.max(0, 1 - u * u));
+                    const top = ry * arc * (0.86 + 0.14 * Math.sin(lumps * Math.PI * u + shift));
+                    const low = -ry * 0.22 * arc;
+                    for (let dy = Math.floor(low); dy <= Math.ceil(top); dy++) {
+                        const v = dy >= 0 ? dy / (ry || 1) : dy / (ry * 0.4);
+                        const edge = Math.min(1, Math.sqrt(u * u + v * v));
+                        // Solid inside, ragged at the rim
+                        const keep = rng.next() < (edge < 0.75 ? 0.97 : edge < 0.93 ? 0.8 : 0.42);
+                        if (keep) this.drawFoliage(cx + dx, cy + dy, edge);
+                    }
+                }
+            }
+        }
+
+        // ============================================
+        // Windswept (Fukinagashi) Tree
+        // A slanting trunk with every branch streaming the same way, as if shaped by a
+        // constant coastal wind. The wind direction follows the per-seed mirror flip.
+        // Layers sets the number of branches, Branch Angle how hard the tree leans and
+        // Leaf Length how far the foliage streams.
+        // ============================================
+        class WindsweptTree extends StyledTree {
+            draw() {
+                const { rng, options } = this;
+                const wind   = this.mirrorFlip;
+                const height = options.startLen * (1.2 + 0.12 * options.layers);
+                const width  = Math.max(3, Math.min(7, Math.round(options.startLen / 3)));
+                const lean   = height * (0.15 + 0.42 * options.angleMean) * rng.randFloat(0.85, 1.15);
+                const kink   = height * rng.randFloat(0.035, 0.08);
+                const trunk  = t => ({
+                    x: this.rootX + wind * (lean * Math.pow(t, 1.2) - kink * Math.sin(2.6 * Math.PI * t)),
+                    y: this.rootY + height * (t - 0.08 * t * t),
+                });
+
+                this.drawBox();
+                this.drawTreeBase(width + 2);
+                this.drawCurve(trunk, Math.hypot(height, lean), width, 1);
+
+                const count = 2 + Math.round(options.layers * 0.33);
+                for (let i = 0; i < count; i++) {
+                    const f = i / (count - 1);
+                    const t = Math.min(1, 0.34 + 0.66 * f + rng.randFloat(-0.03, 0.03));
+                    const reach = height * (0.72 - 0.3 * f) * rng.randFloat(0.8, 1.15);
+                    // Every third branch starts into the wind and is bent back over
+                    const back = i % 3 === 1 ? reach * rng.randFloat(0.14, 0.24) : 0;
+                    this.drawSweptBranch(trunk(t), wind, reach, back, Math.max(1, width - 2 - 2 * f));
+                }
+            }
+
+            drawSweptBranch(from, wind, reach, back, width) {
+                const { rng } = this;
+                const lift  = reach * rng.randFloat(0.08, 0.2) + back * 0.6;
+                const point = t => ({
+                    x: from.x + wind * (reach * t * t * 0.55 + reach * t * 0.45 - back * Math.sin(Math.PI * Math.min(1, t * 1.6))),
+                    y: from.y + lift * Math.sin(t * Math.PI * 0.62),
+                });
+                this.drawCurve(point, reach + back, width, 1);
+                const end = point(1);
+                this.drawTip(end.x, end.y);
+
+                // Streams of foliage peeling off the outer branch
+                const streams = Math.round(reach * 0.9);
+                for (let i = 0; i < streams; i++) {
+                    const t = 0.32 + 0.68 * (i / Math.max(1, streams - 1));
+                    this.drawStream(point(t), wind, 0.6 + 0.6 * t);
+                }
+            }
+
+            drawStream(from, wind, scale) {
+                const { rng, options } = this;
+                const length = Math.max(3, Math.round((4 + options.leafLen * 1.7) * scale * rng.randFloat(0.6, 1.2)));
+                let x = from.x, y = from.y + rng.randFloat(-0.8, 2.6);
+                let climb = rng.randFloat(0, 0.28);
+                for (let j = 0; j < length; j++) {
+                    const edge = j / length;
+                    // Streams thin out toward their ends
+                    const keep = rng.next() < 1 - 0.55 * edge;
+                    if (keep) this.drawFoliage(x, y, edge);
+                    x += wind;
+                    y += climb;
+                    climb -= 0.035;
+                }
+            }
+        }
+
+        // ============================================
         // Tree Type Registry
         // The single list of tree types: the picker, randomize rotation, pin labels and
         // both generation paths read from it. `id` is the `type` URL parameter, so never
         // renumber or reuse one. `disabled` types stay out of the picker and rotation
-        // but still resolve, so old links keep working.
+        // but still resolve, so old links keep working. `score` is the type's typical
+        // scoreGrid() result, [mean, standard deviation] over randomized settings;
+        // discovery uses it to compare each tree with others of its kind.
         // ============================================
         const TREE_REGISTRY = [
-            { id: 0, name: 'Classic',          cls: ClassicTree },
-            { id: 1, name: 'Fibonacci',        cls: FibonacciTree },
-            { id: 2, name: 'Offset Fibonacci', cls: OffsetFibTree },
-            { id: 3, name: 'Random Fibonacci', cls: RandomOffsetFibTree },
-            { id: 4, name: 'Literati',         cls: ClassicTree, disabled: true },  // too sparse; draws Classic
-            { id: 5, name: 'Cascade',          cls: CascadeTree },
+            { id: 0, name: 'Classic',          cls: ClassicTree, score: [0.515, 0.098] },
+            { id: 1, name: 'Fibonacci',        cls: FibonacciTree, score: [0.592, 0.061] },
+            { id: 2, name: 'Offset Fibonacci', cls: OffsetFibTree, score: [0.570, 0.068] },
+            { id: 3, name: 'Random Fibonacci', cls: RandomOffsetFibTree, score: [0.532, 0.070] },
+            { id: 4, name: 'Literati',         cls: ClassicTree, disabled: true, score: [0.515, 0.098] },  // too sparse; draws Classic
+            { id: 5, name: 'Cascade',          cls: CascadeTree, score: [0.538, 0.081] },
+            { id: 6, name: 'Cloud Pads',       cls: CloudPadTree, score: [0.686, 0.037] },
+            { id: 7, name: 'Windswept',        cls: WindsweptTree, score: [0.599, 0.046] },
         ];
 
         function treeTypeFor(id) {
             return TREE_REGISTRY.find(t => t.id === id) || TREE_REGISTRY[0];
+        }
+
+        // scoreGrid() adjusted for tree type. Raw scores differ by type (Cloud Pads always
+        // has a clear trunk), so ranking on them would show mostly one type. This rates a
+        // tree against its own type, on the same scale as a raw score.
+        function discoveryScore(grid, treeType) {
+            const [mean, sd] = treeTypeFor(treeType).score;
+            return 0.55 + 0.07 * (scoreGrid(grid) - mean) / sd;
         }
 
         // Draw the tree described by `options` into `grid`. In instant mode it is complete
@@ -3675,6 +3927,9 @@
                     len *= LEN_SCALE;  width = Math.max(1, width - 1);
                 }
                 totalDots += Math.pow(2, layers - 1) * NUM_LEAVES * leafLen;
+            } else if (treeType === 6 || treeType === 7) {
+                // Styled trees grow with area, not exponentially with layers
+                totalDots = startLen * startLen * layers;
             } else if (treeType === 4) {
                 // LiteratiTree: mostly linear (1 trunk branch per layer) + sparse side branches.
                 // Treat as linear chain — very conservative estimate, highly unlikely to OOM.
@@ -5006,9 +5261,10 @@ const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurre
                     }
 
                     // Silent instant-mode generation into a throwaway grid
-                    const grid = plantTree(options, new Grid());
+                    // Score with glow tiers on: they tell scoreGrid thick wood from twigs
+                    const grid = plantTree({ ...options, glowIntensity: true }, new Grid());
 
-                    let score = scoreGrid(grid);
+                    let score = discoveryScore(grid, options.treeType);
                     if (this.lite) {
                         // Trees too big to stay legible at the minimum dot pitch rank
                         // below every tree that fits (but remain a fallback).

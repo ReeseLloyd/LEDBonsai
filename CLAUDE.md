@@ -54,7 +54,9 @@ There are no versioned files (e.g. `ledbonsai-v1_22.html`). Git history is the v
 - `Tree` is the base class. All tree types extend it.
 - Tree types are registered in `TREE_REGISTRY` — adding a new type only requires a new subclass and one entry there. The picker, randomize rotation and pin labels derive from it. `id` is the `type` URL parameter: never renumber or reuse one.
 - Each subclass can optionally override `rootYOffset()` to request extra vertical canvas space (used by Cascade).
-- The six current types: Classic, Fibonacci, Offset Fibonacci, Random Fibonacci, Literati, Cascade.
+- Current types: Classic, Fibonacci, Offset Fibonacci, Random Fibonacci, Literati (disabled), Cascade, Cloud Pads, Windswept.
+- `StyledTree` is the base for types composed as a whole silhouette (Cloud Pads, Windswept). Its foliage helpers use the same RNG calls for every palette and fruit setting; prefer it for new styles.
+- Each registry entry's `score` is its typical `scoreGrid()` mean and standard deviation. Re-measure it if the type's drawing code or the scoring changes, or discovery will over- or under-pick that type.
 
 ### Palette System
 - Palettes are defined as entries in `COLOR_PALETTES`. `PALETTE_LIST` (picker, randomize rotation, pin labels) derives from it.
@@ -104,7 +106,7 @@ There are no versioned files (e.g. `ledbonsai-v1_22.html`). Git history is the v
 1. Write a new class that extends `Tree`
 2. Implement `generate()` and any required helper methods
 3. Override `rootYOffset()` if the type needs extra vertical space
-4. Add one entry to `TREE_REGISTRY` with the next unused `id` (`disabled: true` keeps it out of the picker and rotation)
+4. Add one entry to `TREE_REGISTRY` with the next unused `id` and a measured `score` (`disabled: true` keeps it out of the picker and rotation)
 5. Add a cost estimate in `estimateTreeMetrics()` if it doesn't branch like Classic or Fibonacci
 6. Document it in `README.md` under Tree Types
 
