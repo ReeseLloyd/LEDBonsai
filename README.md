@@ -1,5 +1,5 @@
 # LEDBonsai — Documentation
-**Version 1.52**
+**Version 1.53**
 
 LEDBonsai is a single-file, self-contained HTML application that generates procedural bonsai trees rendered as glowing LED dot-matrix displays. Trees are deterministic — any tree can be exactly reproduced from its seed and settings. No server, no dependencies, no installation required.
 
@@ -358,6 +358,7 @@ chromium --kiosk "http://your-host/ledbonsai.html?lite=1"
 
 | Version | Changes |
 |---|---|
+| **1.53** | New favicon: a green cloud-pad bonsai in a blue pot, easier to recognize in a browser tab |
 | **1.52** | Redrew Offset Fibonacci with a clear main line, side limbs on both sides and foliage that stays above the pot. Breaking for Offset Fibonacci only: existing Offset Fibonacci links and pins show a different tree. The Tree of the Day may also change |
 | **1.51** | Gave the bowl pot a wide, flat base so it looks like it could stand |
 | **1.50** | Discovery now avoids trees whose foliage hides the pot. The Tree of the Day may change |
