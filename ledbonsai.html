@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LEDBonsai v1.51</title>
+    <title>LEDBonsai v1.52</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiBmaWxsPSIjMTExMTE0Ii8+PHJlY3QgeD0iMTAiIHk9IjI2IiB3aWR0aD0iMTIiIGhlaWdodD0iMiIgcng9IjEiIGZpbGw9IiMzYTNhNGUiLz48cmVjdCB4PSIxMSIgeT0iMjgiIHdpZHRoPSIxMCIgaGVpZ2h0PSIzIiByeD0iMSIgZmlsbD0iIzJlMmUzZSIvPjxyZWN0IHg9IjE1IiB5PSIxOCIgd2lkdGg9IjIiIGhlaWdodD0iOSIgcng9IjEiIGZpbGw9IiMzZDFlMDgiLz48bGluZSB4MT0iMTUuNSIgeTE9IjIzIiB4Mj0iNyIgeTI9IjE2IiBzdHJva2U9IiMzZDFlMDgiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48bGluZSB4MT0iMTYuNSIgeTE9IjIyIiB4Mj0iMjUiIHkyPSIxNSIgc3Ryb2tlPSIjM2QxZTA4IiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGNpcmNsZSBjeD0iNiIgY3k9IjEzIiByPSI1LjUiIGZpbGw9IiNjYzIyMDAiLz48Y2lyY2xlIGN4PSIyNSIgY3k9IjEyIiByPSI1IiBmaWxsPSIjZGQ1NTAwIi8+PGNpcmNsZSBjeD0iMTUiIGN5PSI4IiByPSI2LjUiIGZpbGw9IiNmZmFhMDAiLz48L3N2Zz4=">
     <style>
         * {
@@ -1480,7 +1480,7 @@
                 Inspired by <a href="https://github.com/Ben-Edwards44/PyBonsai" target="_blank" rel="noopener">PyBonsai</a>
                 &amp; <a href="https://github.com/mhzawadi/homebrew-cbonsai" target="_blank" rel="noopener">cbonsai</a>
             </div>
-            <div class="credit" style="margin-top:0.35rem;font-size:0.7rem;color:#333;">v1.51</div>
+            <div class="credit" style="margin-top:0.35rem;font-size:0.7rem;color:#333;">v1.52</div>
         </aside>
 
         <main class="display-area bg-black">
@@ -3353,20 +3353,42 @@
 
         // ============================================
         // Offset Fibonacci Tree
+        // At each fork the main line runs on from the tip with a gentle turn, and a side
+        // limb leaves partway along, on a side picked per seed. Limbs that would droop are
+        // turned back up, so foliage stays above the pot.
         // ============================================
         class OffsetFibTree extends FibonacciTree {
+            static FORK_MIN       = 0.45;   // where side limbs leave, as a fraction of the parent
+            static FORK_MAX       = 0.9;
+            static FIRST_FORK_MIN = 0.65;   // higher on the trunk, to keep its base clear
+            static MAIN_TURN      = 0.65;   // turn of the main line relative to Branch Angle
+            static MAX_TILT       = 1.65;   // radians from vertical, just past horizontal
+
+            constructor(...args) {
+                super(...args);
+                this.branchesUsed = this.branchNums.map(() => 0);
+            }
+
             drawEndBranches(startX, startY, layerInx, branchInx, length, width, theta) {
-                let sign = 1;
-                const numBranches = this.branchNums[layerInx][branchInx];
-                const step = numBranches !== 0 ? length / numBranches : 0;
+                const { FORK_MIN, FORK_MAX, FIRST_FORK_MIN, MAIN_TURN, MAX_TILT } = OffsetFibTree;
+                // Take the layer's counts in turn, so each layer has a Fibonacci number of
+                // branches. (`branchInx` repeats low indexes; the other Fibonacci types keep
+                // using it so their existing seeds don't change.)
+                const numBranches = this.branchNums[layerInx][this.branchesUsed[layerInx]++];
                 const newWidth  = Math.max(1, width - 1);
                 const newLength = length * FibonacciTree.LEN_SCALE;
+                let sign = this.rng.next() < 0.5 ? -1 : 1;
 
                 for (let i = 0; i < numBranches; i++) {
-                    const distUpBranch = (i + 1) * step;
-                    const newTheta = theta + sign * this.rng.normalvariate(this.options.angleMean, FibonacciTree.ANGLE_STD_DEV);
+                    const isMain = i === numBranches - 1;
+                    const distUpBranch = isMain ? length
+                        : length * this.rng.randFloat(layerInx === 1 ? FIRST_FORK_MIN : FORK_MIN, FORK_MAX);
+                    const turn = this.rng.normalvariate(this.options.angleMean, FibonacciTree.ANGLE_STD_DEV);
+                    let newTheta = theta + sign * turn * (isMain ? MAIN_TURN : 1);
+                    const excess = Math.abs(newTheta) - MAX_TILT;
+                    if (excess > 0) newTheta = Math.sign(newTheta) * (MAX_TILT - excess * 0.5);
                     const pos = this.getEndCoords(startX, startY, distUpBranch, theta);
-                    this.drawBranch(pos.x, pos.y, layerInx + 1, branchInx + i, newLength, newWidth, newTheta);
+                    this.drawBranch(pos.x, pos.y, layerInx + 1, 0, newLength, newWidth, newTheta);
                     sign *= -1;
                 }
             }
@@ -4008,7 +4030,7 @@
         const TREE_REGISTRY = [
             { id: 0, name: 'Classic',          cls: ClassicTree, score: [0.571, 0.060], bareScore: [0.642, 0.052] },
             { id: 1, name: 'Fibonacci',        cls: FibonacciTree, score: [0.614, 0.055], bareScore: [0.632, 0.049] },
-            { id: 2, name: 'Offset Fibonacci', cls: OffsetFibTree, score: [0.589, 0.061], bareScore: [0.618, 0.047] },
+            { id: 2, name: 'Offset Fibonacci', cls: OffsetFibTree, score: [0.634, 0.053], bareScore: [0.633, 0.048] },
             { id: 3, name: 'Random Fibonacci', cls: RandomOffsetFibTree, score: [0.563, 0.056], bareScore: [0.605, 0.046] },
             { id: 4, name: 'Literati',         cls: ClassicTree, disabled: true, score: [0.571, 0.060], bareScore: [0.642, 0.052] },  // too sparse; draws Classic
             { id: 5, name: 'Cascade',          cls: CascadeTree, score: [0.608, 0.066], bareScore: [0.616, 0.041] },

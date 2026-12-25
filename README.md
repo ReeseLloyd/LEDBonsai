@@ -1,5 +1,5 @@
 # LEDBonsai — Documentation
-**Version 1.51**
+**Version 1.52**
 
 LEDBonsai is a single-file, self-contained HTML application that generates procedural bonsai trees rendered as glowing LED dot-matrix displays. Trees are deterministic — any tree can be exactly reproduced from its seed and settings. No server, no dependencies, no installation required.
 
@@ -96,7 +96,7 @@ Eight tree types are implemented. Seven are currently selectable; **Literati is 
 |---|---|
 | **Classic** | Symmetric binary branching with slight random variation. Produces well-balanced, traditional bonsai silhouettes. |
 | **Fibonacci** | Branch counts follow the Fibonacci sequence at each layer. Produces asymmetric, naturally irregular trees that tend to lean. |
-| **Offset Fibonacci** | Fibonacci branching with additional positional offset along parent branches, creating more organic-feeling growth. |
+| **Offset Fibonacci** | A main line that runs on through every fork, with side limbs leaving partway along on either side and never drooping far. Produces open trees with separate masses of foliage held above the pot. |
 | **Random Fibonacci** | Fibonacci branching with fully randomized growth-point positions along each branch rather than strictly at the tips. Produces the most naturalistic and unpredictable results. |
 | **Literati** *(disabled)* | Inspired by the formal Japanese *bunjin* (literati) bonsai style. A thin trunk meanders dramatically with each layer. Branching is suppressed in the lower half of the tree and sparse near the apex, concentrating foliage into a few expressive clusters at the top. Looks painterly and minimal compared to the denser types. |
 | **Cascade** | Inspired by the *kengai* (cascade) bonsai style. The trunk rises from a pot set high in the composition, arcs over the rim and falls well below it, with clumps of trailing foliage stepping down both sides. Most seeds also carry a small crown above the pot to balance the fall. The side it falls on varies per seed. **Layers** sets the length and number of branches, **Branch Angle** how steeply it falls, and **Leaf Length** how deep and trailing the foliage is. |
@@ -358,6 +358,7 @@ chromium --kiosk "http://your-host/ledbonsai.html?lite=1"
 
 | Version | Changes |
 |---|---|
+| **1.52** | Redrew Offset Fibonacci with a clear main line, side limbs on both sides and foliage that stays above the pot. Breaking for Offset Fibonacci only: existing Offset Fibonacci links and pins show a different tree. The Tree of the Day may also change |
 | **1.51** | Gave the bowl pot a wide, flat base so it looks like it could stand |
 | **1.50** | Discovery now avoids trees whose foliage hides the pot. The Tree of the Day may change |
 | **1.49** | Added pot shapes (bowl, deep cascade, stone slab) and ground cover (moss, gravel), matched to the tree by default. Existing links and pins keep their plain tray; the Tree of the Day keeps its tree and gains a matched pot |
