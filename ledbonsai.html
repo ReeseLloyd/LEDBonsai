@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LEDBonsai v1.54</title>
+    <title>LEDBonsai v1.55</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iNiIgZmlsbD0iIzBjMGYwZCIvPjxwYXRoIGQ9Ik0xNSAyNkMyMCAyMSAxMSAxOCAxNyAxME0xNSAxOVEyMCAxOSAyMyAxNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjYzA4YTVjIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwYXRoIGQ9Ik04IDExYTUgNSAwIDAgMSA1LTUgNSA1IDAgMCAxIDggMCA0IDQgMCAwIDEgMyA1ek0xOC41MDAgMThhNCA0IDAgMCAxIDQtNCA0IDQgMCAwIDEgNiA0ek0zIDE4YTQgNCAwIDAgMSA0LTQgNCA0IDAgMCAxIDUuNTAwIDR6IiBmaWxsPSIjNWZlMDRhIi8+PHBhdGggZD0iTTEyIDE3bDQgMyIgc3Ryb2tlPSIjYzA4YTVjIiBzdHJva2Utd2lkdGg9IjIiLz48cGF0aCBkPSJNNyAyNWgxOGwtMiA0SDl6IiBmaWxsPSIjNGFhM2Q4Ii8+PC9zdmc+">
     <style>
         * {
@@ -1480,7 +1480,7 @@
                 Inspired by <a href="https://github.com/Ben-Edwards44/PyBonsai" target="_blank" rel="noopener">PyBonsai</a>
                 &amp; <a href="https://github.com/mhzawadi/homebrew-cbonsai" target="_blank" rel="noopener">cbonsai</a>
             </div>
-            <div class="credit" style="margin-top:0.35rem;font-size:0.7rem;color:#333;">v1.54</div>
+            <div class="credit" style="margin-top:0.35rem;font-size:0.7rem;color:#333;">v1.55</div>
         </aside>
 
         <main class="display-area bg-black">
@@ -2683,97 +2683,32 @@
         }
 
         // ============================================
-        // Quality Scoring (v3 — checked against 600 human 1–5 ratings)
-        // Scores a generated grid 0–1. Strongest signal is a readable central
-        // trunk, then openness (not packed solid), a size "sweet spot" (quality
-        // peaks in the medium band, NOT at maximum size), foliage cohesion (one
-        // connected mass), and low fragmentation. Used by discoverTree() to pick
-        // the best of a batch. The trunk term takes the better of two readings: rows
-        // covered near the center line, or the length of thick wood followed from the
-        // pot, so leaning styles count too. Spearman ≈0.51 vs human ratings (v2: 0.47).
-        //   score = 0.20*size + 0.35*trunk + 0.15*cohesion + 0.22*openness + 0.08*folCohesion
+        // Foliage Measurements
+        // What discoveryScore() judges a tree on. `amount` is the log of the foliage LED
+        // count, `solid` how closely packed the foliage is (0–1, low for thin, speckled
+        // leaves) and `wood` the log of the trunk and branch LED count.
         // ============================================
-        function scoreGrid(grid) {
-            if (!grid || grid.cells.size === 0) return 0;
-            const cells = grid.cells;
-            const n = cells.size;
-            const w = grid.maxX - grid.minX + 1;
-            const h = grid.maxY - grid.minY + 1;
-            if (w < 5 || h < 5) return 0;
-
-            // Classify cells: foliage set + central-trunk row coverage.
-            const foliage = new Set();
-            const thickWood = new Set();
-            let potTop = -Infinity;
-            const trunkRows = new Set();
-            for (const [key, c] of cells) {
-                const g = c.glowKey || '';
-                if (g.indexOf('leaf') === 0 || g === 'fruit') {
-                    foliage.add(key);
-                } else if (g === 'pot') {
-                    potTop = Math.max(potTop, +key.slice(key.indexOf(',') + 1));
-                } else if (g.indexOf('trunk') === 0) {
-                    if (g !== 'trunk_thin') thickWood.add(key);
-                    const comma = key.indexOf(',');
-                    if (Math.abs(+key.slice(0, comma)) <= 2) trunkRows.add(+key.slice(comma + 1));
+        function measureTree(grid) {
+            const foliage = [];
+            let wood = 0;
+            for (const [key, { glowKey }] of grid.cells) {
+                if (glowKey.startsWith('leaf') || glowKey === 'fruit') foliage.push(key);
+                else if (glowKey.startsWith('trunk')) wood++;
+            }
+            let near = 0;
+            for (const key of foliage) {
+                const comma = key.indexOf(','), x = +key.slice(0, comma), y = +key.slice(comma + 1);
+                for (let dy = -1; dy <= 1; dy++) {
+                    for (let dx = -1; dx <= 1; dx++) {
+                        if ((dx || dy) && grid.cells.has(`${x + dx},${y + dy}`)) near++;
+                    }
                 }
             }
-
-            // 8-connected components → {count, big} (largest component size).
-            const NB = [[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]];
-            const componentStats = (keySet) => {
-                const visited = new Set();
-                let count = 0, big = 0;
-                for (const k of keySet) {
-                    if (visited.has(k)) continue;
-                    count++; let size = 0; const stack = [k]; visited.add(k);
-                    while (stack.length) {
-                        const cur = stack.pop(); size++;
-                        const comma = cur.indexOf(',');
-                        const cx = +cur.slice(0, comma), cy = +cur.slice(comma + 1);
-                        for (const d of NB) {
-                            const nk = (cx + d[0]) + ',' + (cy + d[1]);
-                            if (keySet.has(nk) && !visited.has(nk)) { visited.add(nk); stack.push(nk); }
-                        }
-                    }
-                    if (size > big) big = size;
-                }
-                return { count, big };
+            return {
+                amount: Math.log(Math.max(1, foliage.length)),
+                solid:  foliage.length ? near / (8 * foliage.length) : 0,
+                wood:   Math.log(Math.max(1, wood)),
             };
-
-            // Steps from the trunk base to the farthest connected thick wood.
-            const trunkReach = () => {
-                let frontier = [[0, potTop + 1]], steps = 0;
-                const seen = new Set([`0,${potTop + 1}`]);
-                while (frontier.length) {
-                    const next = [];
-                    for (const [x, y] of frontier) {
-                        for (const d of NB) {
-                            const k = (x + d[0]) + ',' + (y + d[1]);
-                            if (thickWood.has(k) && !seen.has(k)) { seen.add(k); next.push([x + d[0], y + d[1]]); }
-                        }
-                    }
-                    if (next.length) steps++;
-                    frontier = next;
-                }
-                return steps;
-            };
-
-            const all = componentStats(new Set(cells.keys()));
-            const fol = componentStats(foliage);
-
-            // Size: sweet spot — ratings peak in the medium band (~1800–3000 LEDs)
-            // and decline past it, so reward the plateau rather than raw bigness.
-            const size = n < 1800 ? n / 1800
-                       : n <= 3000 ? 1.0
-                       : Math.max(0.55, 1 - (n - 3000) / 6000);
-            const trunk    = Math.max(trunkRows.size / h, Math.min(0.75, trunkReach() / h));
-            const cohesion = all.big / n;
-            const fill     = n / (w * h);
-            const openness = 1 - Math.min(1, fill / 0.45);
-            const folCoh   = 1 - Math.min(1, Math.max(0, fol.count - 1) / 10);
-
-            return 0.20 * size + 0.35 * trunk + 0.15 * cohesion + 0.22 * openness + 0.08 * folCoh;
         }
 
         // ============================================
@@ -4268,20 +4203,21 @@
         // The single list of tree types: the picker, randomize rotation, pin labels and
         // both generation paths read from it. `id` is the `type` URL parameter, so never
         // renumber or reuse one. `disabled` types stay out of the picker and rotation
-        // but still resolve, so old links keep working. `score` is the type's typical
-        // scoreGrid() result, [mean, standard deviation] over randomized settings;
-        // discovery uses it to compare each tree with others of its kind. `bareScore` is the
-        // same for palettes without foliage.
+        // but still resolve, so old links keep working.
+        // Discovery picks a type, then compares trees within it: `amount`, `solid` and `wood`
+        // are the type's typical measureTree() results, [mean, standard deviation] over
+        // randomized settings. `rating` is the type's average in blind 1–5 ratings, and sets how
+        // often discovery picks it.
         // ============================================
         const TREE_REGISTRY = [
-            { id: 0, name: 'Classic',          cls: ClassicTree, score: [0.571, 0.060], bareScore: [0.642, 0.052] },
-            { id: 1, name: 'Fibonacci',        cls: FibonacciTree, score: [0.614, 0.055], bareScore: [0.632, 0.049] },
-            { id: 2, name: 'Offset Fibonacci', cls: OffsetFibTree, score: [0.634, 0.053], bareScore: [0.633, 0.048] },
-            { id: 3, name: 'Random Fibonacci', cls: RandomOffsetFibTree, score: [0.563, 0.056], bareScore: [0.605, 0.046] },
-            { id: 4, name: 'Literati',         cls: ClassicTree, disabled: true, score: [0.571, 0.060], bareScore: [0.642, 0.052] },  // too sparse; draws Classic
-            { id: 5, name: 'Cascade',          cls: CascadeTree, score: [0.608, 0.066], bareScore: [0.616, 0.041] },
-            { id: 6, name: 'Cloud Pads',       cls: CloudPadTree, score: [0.657, 0.046], bareScore: [0.625, 0.040] },
-            { id: 7, name: 'Windswept',        cls: WindsweptTree, score: [0.597, 0.048], bareScore: [0.600, 0.036] },
+            { id: 0, name: 'Classic',          cls: ClassicTree, rating: 3.2, amount: [7.56, 0.64], solid: [0.900, 0.065], wood: [7.02, 0.38] },
+            { id: 1, name: 'Fibonacci',        cls: FibonacciTree, rating: 2.9, amount: [7.23, 0.45], solid: [0.797, 0.070], wood: [6.76, 0.27] },
+            { id: 2, name: 'Offset Fibonacci', cls: OffsetFibTree, rating: 2.6, amount: [7.05, 0.39], solid: [0.835, 0.042], wood: [6.69, 0.24] },
+            { id: 3, name: 'Random Fibonacci', cls: RandomOffsetFibTree, rating: 2.8, amount: [7.35, 0.39], solid: [0.854, 0.044], wood: [6.58, 0.28] },
+            { id: 4, name: 'Literati',         cls: ClassicTree, disabled: true, rating: 3.2, amount: [7.56, 0.64], solid: [0.900, 0.065], wood: [7.02, 0.38] },  // too sparse; draws Classic
+            { id: 5, name: 'Cascade',          cls: CascadeTree, rating: 2.9, amount: [6.83, 0.26], solid: [0.794, 0.019], wood: [6.65, 0.16] },
+            { id: 6, name: 'Cloud Pads',       cls: CloudPadTree, rating: 3.6, amount: [6.72, 0.34], solid: [0.880, 0.018], wood: [6.85, 0.21] },
+            { id: 7, name: 'Windswept',        cls: WindsweptTree, rating: 3.8, amount: [6.77, 0.32], solid: [0.851, 0.030], wood: [6.64, 0.21] },
         ];
 
         function treeTypeFor(id) {
@@ -4289,15 +4225,16 @@
         }
 
         // Structure settings for a random tree. `randInt(min, max)` supplies the randomness,
-        // so callers choose a seeded or unseeded source. Sizes target the "sweet spot" where
-        // ratings peak. Wide angles on many layers bury the trunk and pot in foliage, so the
-        // widest angle shrinks as layers rise.
+        // so callers choose a seeded or unseeded source. Sizes start where ratings pick up:
+        // with fewer layers foliage is thin, and short styled trees have too few LEDs to read
+        // well. Branch Length made no difference to the branching types. Wide angles on many
+        // layers bury the trunk and pot in foliage, so their widest angle shrinks as layers rise.
         function randomStructure(treeType, randInt) {
-            const layers = randInt(8, 12);
-            const widest = { 0: 55, 1: 65, 2: 65, 3: 65 }[treeType];
+            const widest = { 0: 55, 1: 65, 2: 65, 3: 65 }[treeType];   // branching types only
+            const layers = randInt(widest ? 10 : 9, 12);
             return {
                 layers,
-                startLen: randInt(15, 24),
+                startLen: randInt(widest ? 15 : 19, 24),
                 angle:    randInt(20, widest ? widest - 8 * (layers - 8) : 65),   // degrees
                 leafLen:  randInt(3, 9),
                 potSize:  randInt(21, 29),
@@ -4321,19 +4258,30 @@
             return options;
         }
 
-        // scoreGrid() adjusted for tree type. Raw scores differ by type (Cloud Pads always
-        // has a clear trunk), so ranking on them would show mostly one type. This rates a
-        // tree against its own type, on the same scale as a raw score. Leafless trees score
-        // differently again (their trunk is never covered), so they have their own baseline.
+        // Tree type for the next discovery. Better-liked types come up about twice as often as
+        // the least liked. `random` is a 0–1 number, seeded or not.
+        function discoveryType(random) {
+            const types = TREE_REGISTRY.filter(t => !t.disabled), odds = t => t.rating * t.rating;
+            let left = random * types.reduce((sum, t) => sum + odds(t), 0);
+            return types.find(t => (left -= odds(t)) < 0) || types[types.length - 1];
+        }
+
+        // How a tree should compare with others of its type, in points on a 1–5 rating (0 is
+        // typical). Fitted to 310 blind ratings, December 2026: within a type, the best-liked
+        // trees have plenty of solid foliage and a visible pot. More foliage stops counting
+        // past FULL_ENOUGH, so full trees aren't all alike. Leafless trees have no foliage to
+        // judge, so their fullness is read from their wood.
+        const FOLIAGE_WEIGHT = 0.25, SOLID_WEIGHT = 0.11, POT_HIDDEN_PENALTY = 1.9;
+        const FULL_ENOUGH = 1.5;   // standard deviations above the type's average
         function discoveryScore(grid, options) {
-            const type = treeTypeFor(options.treeType);
-            const [mean, sd] = resolvePalette(options).bare ? type.bareScore : type.score;
-            return 0.55 + 0.07 * (scoreGrid(grid) - mean) / sd
-                 - POT_HIDDEN_PENALTY * Math.max(0, potHidden(grid, options) - 0.05);
+            const type = treeTypeFor(options.treeType), tree = measureTree(grid);
+            const level = key => Math.min(FULL_ENOUGH, (tree[key] - type[key][0]) / type[key][1]);
+            return (resolvePalette(options).bare ? (FOLIAGE_WEIGHT + SOLID_WEIGHT) * level('wood')
+                                                 : FOLIAGE_WEIGHT * level('amount') + SOLID_WEIGHT * level('solid'))
+                 - POT_HIDDEN_PENALTY * potHidden(grid, options);
         }
 
         // How much of the pot the foliage covers, 0–1. For grids drawn with the plain tray.
-        const POT_HIDDEN_PENALTY = 0.3;
         function potHidden(grid, options) {
             let visible = 0;
             for (const cell of grid.cells.values()) if (cell.glowKey === 'pot') visible++;
@@ -4438,7 +4386,7 @@
         const LITE_MARGIN_FRAC   = 0.03;    // screen margin as a fraction of the short side
         const LITE_MIN_PITCH     = 4;       // px per LED; discovery rejects trees that would fit smaller
         const LITE_MAX_PITCH     = 12;      // px per LED cap, so tiny trees don't become giant dots
-        const LITE_FILL_WEIGHT   = 0.15;    // discovery bonus for trees that fill the panel
+        const LITE_FILL_WEIGHT   = 0.5;     // discovery bonus for trees that fill the panel
         const LITE_BLOOM_PASSES  = 2;       // glow strength: how many times each blurred layer is added
         const LITE_DOT_RADIUS    = 0.42;    // LED radius as a fraction of the pitch
         const LITE_DOT_BUDGET    = 120000;  // est. dots; layers are clamped to stay under this
@@ -4458,13 +4406,12 @@
         function dailyOptions(date) {
             const day  = date.getFullYear() * 10000 + (date.getMonth() + 1) * 100 + date.getDate();
             const rng  = new SeededRandom(day);
-            const types    = TREE_REGISTRY.filter(t => !t.disabled);
+            const treeType = discoveryType(rng.next()).id;
             const palettes = Object.keys(COLOR_PALETTES);
             const pots     = Object.keys(Tree.POT_COLORS);
             let best = null, bestScore = -Infinity;
             for (let i = 0; i < DAILY_CANDIDATES; i++) {
                 const seed      = rng.randInt(1, 2147483646);
-                const treeType  = rng.choice(types).id;
                 const structure = randomStructure(treeType, (min, max) => rng.randInt(min, max));
                 const options = {
                     seed, treeType,
@@ -5938,7 +5885,8 @@
                 document.getElementById('ground-cover').value = 'none';
             }
 
-            randomizeAll() {
+            // Randomize every setting. Pass a tree type id to keep to that type.
+            randomizeAll(treeType = null) {
                 if (this.lentPot) {
                     for (const [id, value] of Object.entries(this.lentPot)) document.getElementById(id).value = value;
                     this.lentPot = null;
@@ -5947,9 +5895,11 @@
                 // Seed — clear so getOptions() will generate a fresh one
                 document.getElementById('seed').value = '';
 
-                // Tree type — pick randomly
-                const types = TREE_REGISTRY.filter(t => !t.disabled);
-                const treeType = types[Math.floor(Math.random() * types.length)].id;
+                // Tree type — pick randomly unless given
+                if (treeType === null) {
+                    const types = TREE_REGISTRY.filter(t => !t.disabled);
+                    treeType = types[Math.floor(Math.random() * types.length)].id;
+                }
                 document.getElementById('tree-type').value = treeType;
 
                 // Palette — pick randomly
@@ -6022,32 +5972,32 @@
                 document.getElementById('ground-cover').value = options.ground;
             }
 
-            // Silently generate `batchSize` random trees, score each with scoreGrid(),
+            // Pick a tree type, silently generate `batchSize` random trees of it, rate each with discoveryScore(),
             // and return the options object for the highest-scoring candidate.
             // Yields to the browser between each candidate so the UI stays responsive.
             // Pass a DOM element as `statusEl` to receive "Scanning… N/total" updates.
             async discoverTree(statusEl) {
                 const batchSize = parseInt(document.getElementById('discover-batch').value) || 20;
-                let bestScore   = -1;
+                const { id: treeType } = discoveryType(Math.random());
+                let bestScore   = -Infinity;
                 let bestOptions = null;
 
                 for (let i = 0; i < batchSize; i++) {
                     if (statusEl) statusEl.textContent = `Scanning… ${i + 1} / ${batchSize}`;
 
-                    this.randomizeAll();
+                    this.randomizeAll(treeType);
                     // Clamp layers exactly as generate() will, so the scored tree is the one shown
                     const rawOptions = this.getOptions();
                     rawOptions.layers = this.layerLimit(rawOptions).layers;
                     const options = { ...rawOptions, instant: true };
 
                     // Silent instant-mode generation into a throwaway grid
-                    // Score with glow tiers on: they tell scoreGrid thick wood from twigs.
                     // A random pot stays 'random' in the result, so each new tree gets its
                     // own. A fixed one stands in here, as 'random' would use up seeded RNG.
                     // Every candidate is judged in the plain tray, which potHidden() expects.
                     const potColor = options.potColor === 'random' ? 'slate' : options.potColor;
                     const grid = plantTree(
-                        { ...options, potColor, potShape: 'tray', ground: 'none', glowIntensity: true }, new Grid());
+                        { ...options, potColor, potShape: 'tray', ground: 'none' }, new Grid());
 
                     let score = discoveryScore(grid, options);
                     if (this.lite) {
@@ -6055,7 +6005,7 @@
                         // below every tree that fits (but remain a fallback).
                         const vp = this.liteViewport();
                         const fit = this.liteFit(grid, vp.W, vp.H);
-                        if (fit.raw < LITE_MIN_PITCH) score -= 1;
+                        if (fit.raw < LITE_MIN_PITCH) score -= 10;
                         // Favor trees that use more of the panel (at the capped pitch)
                         const span = Math.min(vp.W, vp.H) * (1 - 2 * LITE_MARGIN_FRAC);
                         score += LITE_FILL_WEIGHT * Math.min(1, fit.pitch * Math.max(grid.getWidth(), grid.getHeight()) / span);

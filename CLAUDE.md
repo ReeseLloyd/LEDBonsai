@@ -57,7 +57,7 @@ There are no versioned files (e.g. `ledbonsai-v1_22.html`). Git history is the v
 - Current types: Classic, Fibonacci, Offset Fibonacci, Random Fibonacci, Literati (disabled), Cascade, Cloud Pads, Windswept.
 - `StyledTree` is the base for types composed as a whole silhouette (Cascade, Cloud Pads, Windswept). Its foliage helpers use the same RNG calls for every palette and fruit setting; prefer it for new styles. `drawWood()` gives solid tapered limbs, `drawRoots()` the base, and `drawPuffs()` rounded foliage with its own light and shadow.
 - `thickenBranch()` adds wood around the trunk and first limbs of the branching types. It has its own random stream and only fills empty cells (`Grid.setFiller()`), so a seed's branches and foliage are the same with or without it. Keep it that way.
-- Each registry entry's `score` is its typical `scoreGrid()` mean and standard deviation; `bareScore` is the same for leafless palettes. Re-measure both if the type's drawing code or the scoring changes, or discovery will over- or under-pick that type.
+- Each registry entry's `amount`, `solid` and `wood` are its typical `measureTree()` mean and standard deviation (`wood` measured on a leafless palette). Re-measure them if the type's drawing code, `measureTree()` or `randomStructure()` changes, or discovery will misjudge that type. `rating` is its average human rating and sets how often `discoveryType()` picks it.
 
 ### Palette System
 - Palettes are defined as entries in `COLOR_PALETTES`. `PALETTE_LIST` (picker, randomize rotation, pin labels) derives from it.
@@ -69,8 +69,8 @@ There are no versioned files (e.g. `ledbonsai-v1_22.html`). Git history is the v
 - The Monochrome palette is a special case with a color picker and presets.
 
 ### Random Trees
-- `randomStructure(treeType, randInt)` picks the structure settings for Randomize All, discovery and the tree of the day. Change random ranges there, then re-measure the registry scores.
-- `discoveryScore()` also marks a tree down when foliage hides its pot (`potHidden()`), so score only grids drawn with the plain tray and no ground cover.
+- `randomStructure(treeType, randInt)` picks the structure settings for Randomize All, discovery and the tree of the day. Change random ranges there, then re-measure the registry figures.
+- Discovery picks a type with `discoveryType()`, then keeps the best of a batch of that type by `discoveryScore()`. Scores only compare trees of the same type. `discoveryScore()` marks a tree down when foliage hides its pot (`potHidden()`), so score only grids drawn with the plain tray and no ground cover.
 - `discoverTree()` returns `potColor: 'random'` unresolved, so `applyOptions()` doesn't fix the pot color for later trees.
 - `skipToNextTree()` (full app) and `liteAdvance()` (lite) run auto-advance. Both must keep retrying after an error: these displays have no keyboard.
 
@@ -131,7 +131,7 @@ There are no versioned files (e.g. `ledbonsai-v1_22.html`). Git history is the v
 1. Write a new class that extends `Tree`
 2. Implement `generate()` and any required helper methods
 3. Override `rootYOffset()` if the type needs extra vertical space
-4. Add one entry to `TREE_REGISTRY` with the next unused `id` and a measured `score` (`disabled: true` keeps it out of the picker and rotation)
+4. Add one entry to `TREE_REGISTRY` with the next unused `id`, a `rating` (3 if unrated) and measured `amount`, `solid` and `wood` (`disabled: true` keeps it out of the picker and rotation)
 5. Add a cost estimate in `estimateTreeMetrics()` if it doesn't branch like Classic or Fibonacci
 6. Document it in `README.md` under Tree Types
 

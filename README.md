@@ -1,5 +1,5 @@
 # LEDBonsai — Documentation
-**Version 1.54**
+**Version 1.55**
 
 LEDBonsai is a single-file, self-contained HTML application that generates procedural bonsai trees rendered as glowing LED dot-matrix displays. Trees are deterministic — any tree can be exactly reproduced from its seed and settings. No server, no dependencies, no installation required.
 
@@ -69,7 +69,7 @@ When enabled, LEDBonsai automatically generates a new random tree at a set inter
 
 ### Seed Discovery
 
-Seed discovery silently generates a batch of random trees, scores each one (readable trunk, openness, size and cohesion, checked against 600 human ratings, less a penalty if foliage hides the pot), and surfaces the best candidate. Each tree is compared with others of its own type, so discovery shows a mix of types.
+Seed discovery picks a tree type, silently generates a batch of random trees of that type, and shows the best one. Trees rate higher for plenty of solid foliage and lower if foliage hides the pot, a score fitted to 310 blind human ratings. Every type comes up, the better-liked ones up to about twice as often as the least liked.
 
 | Control | Range | Default | Description |
 |---|---|---|---|
@@ -358,6 +358,7 @@ chromium --kiosk "http://your-host/ledbonsai.html?lite=1"
 
 | Version | Changes |
 |---|---|
+| **1.55** | Discovery refitted to 310 new blind ratings: it now picks a tree type first (better-liked types a little more often), then the tree with the fullest, most solid foliage. Random trees no longer come out small or thin: at least 10 layers on Classic and the Fibonacci types, and at least 9 layers and branch length 19 on the others. Existing links and pins are unchanged; the Tree of the Day changes |
 | **1.54** | Redrew Cloud Pads and Windswept: tapered trunks with roots, rounded clouds and wind-combed plumes with their own light and shadow, bleached deadwood and drifting leaves. Clustered and Lit shading now follow each cloud. Breaking for these two types only: their existing links and pins show a different tree. The Tree of the Day may also change |
 | **1.53** | New favicon: a green cloud-pad bonsai in a blue pot, easier to recognize in a browser tab |
 | **1.52** | Redrew Offset Fibonacci with a clear main line, side limbs on both sides and foliage that stays above the pot. Breaking for Offset Fibonacci only: existing Offset Fibonacci links and pins show a different tree. The Tree of the Day may also change |
