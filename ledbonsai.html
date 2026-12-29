@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LEDBonsai v1.53</title>
+    <title>LEDBonsai v1.54</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iNiIgZmlsbD0iIzBjMGYwZCIvPjxwYXRoIGQ9Ik0xNSAyNkMyMCAyMSAxMSAxOCAxNyAxME0xNSAxOVEyMCAxOSAyMyAxNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjYzA4YTVjIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwYXRoIGQ9Ik04IDExYTUgNSAwIDAgMSA1LTUgNSA1IDAgMCAxIDggMCA0IDQgMCAwIDEgMyA1ek0xOC41MDAgMThhNCA0IDAgMCAxIDQtNCA0IDQgMCAwIDEgNiA0ek0zIDE4YTQgNCAwIDAgMSA0LTQgNCA0IDAgMCAxIDUuNTAwIDR6IiBmaWxsPSIjNWZlMDRhIi8+PHBhdGggZD0iTTEyIDE3bDQgMyIgc3Ryb2tlPSIjYzA4YTVjIiBzdHJva2Utd2lkdGg9IjIiLz48cGF0aCBkPSJNNyAyNWgxOGwtMiA0SDl6IiBmaWxsPSIjNGFhM2Q4Ii8+PC9zdmc+">
     <style>
         * {
@@ -1480,7 +1480,7 @@
                 Inspired by <a href="https://github.com/Ben-Edwards44/PyBonsai" target="_blank" rel="noopener">PyBonsai</a>
                 &amp; <a href="https://github.com/mhzawadi/homebrew-cbonsai" target="_blank" rel="noopener">cbonsai</a>
             </div>
-            <div class="credit" style="margin-top:0.35rem;font-size:0.7rem;color:#333;">v1.53</div>
+            <div class="credit" style="margin-top:0.35rem;font-size:0.7rem;color:#333;">v1.54</div>
         </aside>
 
         <main class="display-area bg-black">
@@ -1696,11 +1696,13 @@
                 this.woodShader = null;    // the same for trunk and branch cells
                 this.wood = null;          // set to a Set to record every wood cell, even ones covered later
                 this.filler = new Set();   // keys drawn by setFiller() and not drawn over since
+                this.masses = [];          // clouds of foliage ({x, y, rx, ry}) the tree declares for leaf shading
             }
 
             clear() {
                 this.cells = new Map();
                 this.filler = new Set();
+                this.masses = [];
                 this.minX = Infinity;
                 this.maxX = -Infinity;
                 this.minY = Infinity;
@@ -1711,10 +1713,11 @@
                 return `${x},${y}`;
             }
 
-            setChar(x, y, color, glowKey = 'leaf_medium', isUnlit = false, isLeaf = false) {
+            setChar(x, y, color, glowKey = 'leaf_medium', isUnlit = false, isLeaf = false, light = 1) {
                 const sx = Math.round(x);
                 const sy = Math.round(y);
                 if (isLeaf && this.shader) color = this.shader(sx, sy, color);
+                if (light !== 1) color = scaleColor(color, light);
                 if (glowKey.startsWith('trunk')) {
                     if (this.woodShader) color = this.woodShader(sx, sy, color);
                     if (this.wood) this.wood.add(this.getKey(sx, sy));
@@ -1764,6 +1767,12 @@
             const m = color.match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/);
             if (m) return { r: +m[1], g: +m[2], b: +m[3] };
             return { r: 255, g: 255, b: 255 };
+        }
+
+        // Brighten or darken a CSS color.
+        function scaleColor(color, f) {
+            const { r, g, b } = parseRgb(color);
+            return `rgb(${[r, g, b].map(v => Math.min(255, Math.round(v * f))).join(', ')})`;
         }
 
         // Convert #rrggbb hex to {r,g,b}
@@ -2557,6 +2566,14 @@
             return { masses, find };
         }
 
+        // The same, from the clouds a tree declared while drawing.
+        function declaredMasses(clouds) {
+            const masses = clouds.map(c => ({ ...c, spread: Math.max(1.5, c.ry * 0.58) }));
+            const dist = (m, x, y) => ((m.x - x) / m.rx) ** 2 + ((m.y - y) / m.ry) ** 2;
+            const find = (x, y) => masses.reduce((best, m, i) => dist(m, x, y) < dist(masses[best], x, y) ? i : best, 0);
+            return { masses, find };
+        }
+
         // Build the (x, y, color) => color function for a mode, or null when the
         // drawn colors should stand (scattered, or a palette with no foliage).
         // `grid` is a finished pass of the same tree.
@@ -2582,9 +2599,11 @@
                 };
             }
 
-            const { masses, find } = findFoliageMasses(leaves);
+            // Trees that build their foliage in clouds say where those are; others are grouped here
+            const declared = grid.masses.length > 0;
+            const { masses, find } = declared ? declaredMasses(grid.masses) : findFoliageMasses(leaves);
             // Fray the borders between masses, which are otherwise straight lines
-            const massAt = (x, y) => find(x + (cellNoise(x + 911, y) - 0.5) * 7,
+            const massAt = (x, y) => declared ? find(x, y) : find(x + (cellNoise(x + 911, y) - 0.5) * 7,
                                           y + (cellNoise(x, y + 733) - 0.5) * 5);
             // 0 at the underside of a mass, 1 at its top
             const height = (m, y) => Math.max(0, Math.min(1, 0.5 + (y - m.y) / (3.4 * m.spread || 1)));
@@ -2604,7 +2623,7 @@
                 const { r, g, b } = parseRgb(color);
                 const h = height(masses[massAt(x, y)], y);
                 return css([r, g, b].map((v, k) => v * 0.6 + mean[k] * 0.4),
-                           0.28 + 0.92 * h + (cellNoise(x, y) - 0.5) * 0.12);
+                           (declared ? 0.6 + 0.5 * h : 0.28 + 0.92 * h) + (cellNoise(x, y) - 0.5) * 0.12);
             };
         }
 
@@ -3629,9 +3648,131 @@
                 }
             }
 
+            // Smooth curve through `knots` ([x, y] pairs) as t => ({x, y}), t in 0–1.
+            spline(knots) {
+                const at = i => knots[Math.max(0, Math.min(knots.length - 1, i))];
+                return t => {
+                    const f = Math.max(0, Math.min(1, t)) * (knots.length - 1);
+                    const i = Math.min(knots.length - 2, Math.floor(f)), u = f - i;
+                    const mix = k => {
+                        const a = at(i - 1)[k], b = at(i)[k], c = at(i + 1)[k], d = at(i + 2)[k];
+                        return b + 0.5 * u * (c - a + u * (2 * a - 5 * b + 4 * c - d + u * (3 * (b - c) + d - a)));
+                    };
+                    return { x: mix(0), y: mix(1) };
+                };
+            }
+
+            // Solid wood along a curve. `radius(t)` may be fractional, so limbs taper evenly.
+            // `bleach(t, side)` gives 0–1 of bare, weathered wood; side is -1 to 1 across the
+            // limb, positive to the right of its direction of growth. Never drawn below the soil.
+            drawWood(point, radius, bleach = null) {
+                let length = 0;
+                for (let i = 1, a = point(0); i <= 24; i++) {
+                    const b = point(i / 24);
+                    length += Math.hypot(b.x - a.x, b.y - a.y);
+                    a = b;
+                }
+                const steps = Math.max(2, Math.ceil(length * 2)), cells = new Map();
+                for (let i = 0; i <= steps; i++) {
+                    const t = i / steps, p = point(t), q = point(Math.min(1, t + 0.02)), o = point(Math.max(0, t - 0.02));
+                    const r = Math.max(0.5, radius(t)), reach = Math.ceil(r);
+                    const dx = q.x - o.x, dy = q.y - o.y, len = Math.hypot(dx, dy) || 1;
+                    const px = Math.round(p.x), py = Math.round(p.y);
+                    for (let y = Math.max(this.rootY, py - reach); y <= py + reach; y++) {
+                        for (let x = px - reach; x <= px + reach; x++) {
+                            const d = Math.hypot(x - p.x, y - p.y) / r;
+                            if (d > 1 && (x !== px || y !== py)) continue;
+                            const key = `${x},${y}`, seen = cells.get(key);
+                            if (seen && seen.d <= d) continue;
+                            const side = ((x - p.x) * dy - (y - p.y) * dx) / (len * r);
+                            if (seen) Object.assign(seen, { d, t, r, side });
+                            else cells.set(key, { x, y, d, t, r, side });
+                        }
+                    }
+                }
+                for (const { x, y, t, r, side } of cells.values()) {
+                    let color = this.getBranchColor();
+                    // Same RNG calls whatever the bark, as in drawLine()
+                    const roll = this.rng.next(), mark = this.getBarkMarkColorRaw();
+                    if (mark && roll < this.getBarkMarkChance(r * 2)) color = mark;
+                    const bare = bleach ? bleach(t, side) : 0;
+                    if (bare > 0) color = this.bleachColor(color, bare);
+                    this.setLEDAnimated(x, y, color, this.getGlowKeyForWidth(r * 2));
+                }
+            }
+
+            // Weathered wood: the bark's own hue, brighter and grayer.
+            bleachColor(color, amount) {
+                const { r, g, b } = parseRgb(color), top = Math.max(r, g, b, 1);
+                const gray = this.palette.monochrome ? 0 : 0.45;
+                return `rgb(${[r, g, b].map(v => {
+                    const pale = 165 * (v / top * (1 - gray) + gray * 0.95);
+                    return Math.round(v + (Math.max(v, pale) - v) * amount);
+                }).join(', ')})`;
+            }
+
+            // Surface roots gripping the soil around a trunk of the given radius.
+            // `pull` -1 to 1 sends them further to one side.
+            drawRoots(radius, pull = 0) {
+                const { rng } = this;
+                const room = this.boxTopWidth * 0.32;    // stays inside the narrowest pot
+                for (const side of [-1, 1]) {
+                    for (const scale of [1, 0.6]) {
+                        const out  = Math.min(room, radius * rng.randFloat(1.9, 2.7) * scale * (1 + 0.35 * pull * side));
+                        const high = radius * rng.randFloat(0.7, 1.1) * scale;
+                        const root = t => ({ x: this.rootX + side * out * t, y: this.rootY + high * Math.pow(1 - t, 2.2) });
+                        this.drawWood(root, t => radius * 0.45 * (1 - t) + 0.5);
+                    }
+                }
+            }
+
+            // Foliage built from overlapping rounded puffs ({x, y, rx, ry}), each lit from the
+            // upper left so the creases between them show. `floor(x)` cuts the underside flat;
+            // `grain(x, y)` optionally adds texture to the light. Fills outward from (cx, cy).
+            // The whole heap counts as one mass for leaf shading.
+            drawPuffs(puffs, cx, cy, floor, grain = null) {
+                const { rng } = this;
+                const cells = new Map();
+                puffs.forEach((p, i) => {
+                    for (let y = Math.floor(p.y - p.ry); y <= Math.ceil(p.y + p.ry); y++) {
+                        for (let x = Math.floor(p.x - p.rx); x <= Math.ceil(p.x + p.rx); x++) {
+                            const nx = (x - p.x) / p.rx, ny = (y - p.y) / p.ry, d = nx * nx + ny * ny;
+                            if (d > 1 || y < floor(x)) continue;
+                            // Lower puffs sit in front of higher ones
+                            const nz = Math.sqrt(1 - d), depth = nz * p.ry - (p.y - cy) * 0.35;
+                            const key = `${x},${y}`, seen = cells.get(key);
+                            const edge = Math.min(Math.sqrt(d), seen ? seen.edge : 1);
+                            if (seen && seen.depth >= depth) {
+                                seen.edge = edge;
+                                seen.next = Math.max(seen.next, depth);
+                                continue;
+                            }
+                            const light = 0.42 + 0.78 * Math.max(0, -0.45 * nx + 0.75 * ny + 0.48 * nz);
+                            cells.set(key, { x, y, edge, depth, light, next: seen ? seen.depth : -Infinity });
+                        }
+                    }
+                });
+                const far = c => (c.x - cx) ** 2 + 2 * (c.y - cy) ** 2;
+                if (cells.size) {
+                    const all = [...cells.values()];
+                    const span = k => all.reduce(([lo, hi], c) => [Math.min(lo, c[k]), Math.max(hi, c[k])], [Infinity, -Infinity]);
+                    const [x0, x1] = span('x'), [y0, y1] = span('y');
+                    this.grid.masses.push({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, rx: (x1 - x0 + 1) / 2, ry: (y1 - y0 + 1) / 2 });
+                }
+                const list = [...cells.values()].sort((a, b) => far(a) - far(b) || a.x - b.x || a.y - b.y);
+                for (const { x, y, edge, light, depth, next } of list) {
+                    // Solid inside, ragged at the rim; flat undersides stay crisp
+                    const keep = rng.next() < (edge < 0.8 ? 0.985 : edge < 0.93 ? 0.85 : 0.5);
+                    const under = Math.min(1, 0.72 + 0.14 * (y - floor(x)));
+                    const seam = depth - next < 0.55 ? 0.68 : 1;   // shadow where two puffs meet
+                    if (keep) this.drawFoliage(x, y, edge, light * seam * under * (grain ? grain(x, y) : 1));
+                }
+            }
+
             // One foliage LED. edge: 0 at the heart of the foliage, 1 at its rim.
+            // light: relief within the foliage, kept in every leaf shading mode.
             // Bare palettes have no foliage; they get snow through drawTip() instead.
-            drawFoliage(x, y, edge) {
+            drawFoliage(x, y, edge, light = 1) {
                 const { palette } = this;
                 const isFruit = this.rng.next() < palette.fruit.chance && this.options.showFruit;
                 const pick = [this.rng.next(), this.rng.next(), this.rng.next(), this.rng.next()];
@@ -3641,7 +3782,7 @@
                 const glow  = isFruit ? (soft ? 'leaf_medium' : 'fruit')
                             : !this.options.glowIntensity ? 'leaf_medium'
                             : edge < 0.4 ? 'leaf_dense' : edge < 0.8 ? 'leaf_medium' : 'leaf_sparse';
-                this.addLED(x, y, color, glow, !isFruit);
+                this.addLED(x, y, color, glow, !isFruit, isFruit ? 1 : light);
             }
 
             // Branch tip: snow on bare palettes, nothing otherwise.
@@ -3658,232 +3799,337 @@
                 return `rgb(${v.join(', ')})`;
             }
 
-            addLED(x, y, color, glowKey, isLeaf) {
-                const draw = () => this.grid.setChar(x, y, color, glowKey, false, isLeaf);
+            addLED(x, y, color, glowKey, isLeaf, light = 1) {
+                const draw = () => this.grid.setChar(x, y, color, glowKey, false, isLeaf, light);
                 if (this.options.instant) draw(); else this.animQueue.add(draw);
             }
         }
 
         // ============================================
         // Cloud Pads Tree
-        // Thick S-curved trunks with branches carrying flat-bottomed clouds of foliage, and
-        // open space between the clouds. Each seed picks a form (upright, leaning or twin
-        // trunk) and, separately, how full it is, from a few pads to many.
+        // A tapering, rooted trunk with a few well-separated clouds of foliage, in the manner
+        // of a clipped garden pine. Each cloud is a heap of rounded puffs on a flat base.
+        // Every seed picks a form (curved, leaning, dragon or twin trunk) and how full it is.
         // Layers sets the number of branches, Branch Angle how far they droop and
-        // Leaf Length how deep the pads are.
+        // Leaf Length how deep the clouds are.
         // ============================================
         class CloudPadTree extends StyledTree {
-            static LEAN_CHANCE = 0.3;
-            static TWIN_CHANCE = 0.3;
-
             draw() {
                 const { rng, options } = this;
-                const height = options.startLen * (1.35 + 0.13 * options.layers) * rng.randFloat(0.9, 1.1);
-                const width  = Math.max(3, Math.min(7, Math.round(options.startLen / 3)));
+                const height = options.startLen * (1.25 + 0.12 * options.layers) * rng.randFloat(0.9, 1.1);
+                const radius = Math.max(1.5, Math.min(options.startLen * 0.2, this.boxTopWidth * 0.17));
                 const side   = this.mirrorFlip;
                 const form   = rng.next();
                 const full   = rng.next();   // 0 sparse to 1 full
+                this.pads = [];              // space already taken by foliage
 
                 this.drawBox();
-                this.drawTreeBase(width + 2);
+                this.drawRoots(radius);
 
-                if (form < CloudPadTree.LEAN_CHANCE) {
-                    this.drawTrunk({ height: height * 0.94, width, full, lean: side * height * rng.randFloat(0.36, 0.62) });
-                } else if (form < CloudPadTree.LEAN_CHANCE + CloudPadTree.TWIN_CHANCE) {
-                    // Two trunks from one base, parting as they rise; the smaller goes first, behind
-                    const small = rng.randFloat(0.55, 0.78);
-                    this.drawTrunk({ height: height * small, width: Math.max(2, width - 2), full: full * 0.6,
-                                     lean: -side * height * rng.randFloat(0.3, 0.44), outward: -side });
-                    this.drawTrunk({ height, width: Math.max(3, width - 1), full: full * 0.8,
-                                     lean: side * height * rng.randFloat(0.1, 0.22), outward: side });
-                } else {
-                    this.drawTrunk({ height, width, full, lean: height * rng.randFloat(-0.08, 0.08) });
+                if (form < 0.35) {           // curved: gentle bends that tighten upward
+                    this.drawTrunk({ height, radius, full, bend: rng.randFloat(0.07, 0.13), lean: side * rng.randFloat(-0.05, 0.12) });
+                } else if (form < 0.6) {     // leaning, with a long branch as counterweight
+                    this.drawTrunk({ height: height * 0.9, radius, full, bend: rng.randFloat(0.04, 0.09), lean: side * rng.randFloat(0.4, 0.65) });
+                } else if (form < 0.78) {    // dragon: low, deep bends
+                    this.drawTrunk({ height: height * 0.86, radius: radius * 1.08, full, bend: rng.randFloat(0.14, 0.2), lean: side * rng.randFloat(-0.1, 0.15) });
+                } else {                     // twin trunks from one base
+                    const small = rng.randFloat(0.55, 0.7);
+                    this.drawTrunk({ height, radius: radius * 0.92, full: full * 0.8, bend: rng.randFloat(0.05, 0.09),
+                                     lean: side * rng.randFloat(0.1, 0.22), outward: side });
+                    this.drawTrunk({ height: height * small, radius: radius * 0.68, full: full * 0.4, bend: rng.randFloat(0.05, 0.1),
+                                     lean: -side * rng.randFloat(0.6, 0.8), outward: -side });
                 }
             }
 
-            // One trunk with its branches and crown. `lean` is how far the top sits to the
-            // side. `outward` (twin trunks) keeps low branches off the other trunk.
-            drawTrunk({ height, width, full, lean, outward = 0 }) {
+            // One trunk with its clouds. `bend` and `lean` are fractions of the height.
+            // `outward` (twin trunks) keeps branches off the other trunk.
+            drawTrunk({ height, radius, full, bend, lean, outward = 0 }) {
                 const { rng, options } = this;
-                const sway  = height * rng.randFloat(0.05, 0.15) * (rng.next() < 0.5 ? -1 : 1);
-                const phase = rng.randFloat(0.7, 1.25);
-                const curl  = rng.randFloat(0.8, 1.3);
-                const trunk = t => ({
-                    x: this.rootX + sway * Math.sin(2 * Math.PI * t * phase) * (1 - 0.35 * t) * Math.min(1, t * 4)
-                       + lean * Math.pow(t, curl),
-                    y: this.rootY + height * t,
-                });
-                const length = Math.hypot(height, lean);
-                this.drawCurve(trunk, length, width, 2);
-                // Second pass half a cell over: closes pinholes in thick, slanting wood
-                this.drawCurve(t => ({ x: trunk(t).x + 0.5, y: trunk(t).y }), length, width - 1, 1);
+                const start = lean ? -Math.sign(lean) : 1;
+                const knots = [[this.rootX, this.rootY]];
+                const bends = 5;
+                for (let i = 1; i <= bends; i++) {
+                    const t = i / bends;
+                    const swing = i === bends ? 0 : start * (i % 2 ? 1 : -1) * bend * (1.15 - 0.6 * t) * rng.randFloat(0.75, 1.25);
+                    knots.push([this.rootX + height * (lean * Math.pow(t, 1.15) + swing),
+                                this.rootY + height * Math.pow(t, 0.92)]);
+                }
+                const trunk = this.spline(knots);
+                const thick = t => 0.9 + (radius - 0.9) * Math.pow(1 - t, 0.75) + radius * 0.5 * Math.exp(-t * height / 2.2);
+                this.drawWood(trunk, thick);
 
-                const count = Math.max(2, Math.round((2 + options.layers * 0.4) * (0.55 + 0.8 * full)));
-                const pads  = 1.12 - 0.17 * full;      // fewer pads are larger
-                const first = rng.randFloat(0.28, 0.46);
-                const heavy = rng.next() < 0.5 ? -1 : 1;   // one side reaches further
-                const leaning = Math.abs(lean) > height * 0.25 && !outward;
-                let side = outward || (leaning ? -Math.sign(lean) : this.mirrorFlip);
+                // The crown claims its space first; branches fit around it
+                const top   = trunk(1);
+                const crown = { x: top.x, y: top.y - 1, rx: height * rng.randFloat(0.23, 0.31) * (outward ? 0.88 : 1), crown: true };
+                crown.ry = this.padDepth(crown.rx) * 1.25;
+                this.pads.push(crown);
+
+                const count = Math.max(2, Math.round((1.8 + options.layers * 0.28) * (0.65 + 0.6 * full)) - (outward ? 1 : 0));
+                const first = rng.randFloat(0.3, 0.42);
+                const droop = options.angleMean - 0.7;    // 40° on the slider is level
+                let dir = outward || start;
                 for (let i = 0; i < count; i++) {
                     const f = count > 1 ? i / (count - 1) : 0;
-                    const t = first + f * (0.84 - first) + rng.randFloat(-0.04, 0.04);
-                    const dir = outward && t < 0.6 ? outward : side;
-                    let reach = height * (0.56 - 0.3 * f) * rng.randFloat(0.7, 1.15) * pads;
-                    if (leaning) reach *= dir === Math.sign(lean) ? 0.8 : 1.2;   // counterweight
-                    else if (!outward) reach *= dir === heavy ? 1.12 : 0.85;
-                    this.drawPadBranch(trunk(Math.min(0.9, t)), dir, reach, Math.max(1, width - 2 - 2 * f));
-                    // Mostly alternate, with the odd pair on the same side
-                    if (rng.next() < 0.82) side = -side;
+                    const t = first + f * (0.8 - first) + rng.randFloat(-0.03, 0.03);
+                    const from = trunk(t);
+                    const go = outward && t < 0.62 ? outward : dir;
+                    let reach = height * (0.5 - 0.2 * f) * rng.randFloat(0.8, 1.2);
+                    // Leaning trees carry a long low branch on the far side for balance
+                    if (Math.abs(lean) > 0.3 && !outward) reach *= go === Math.sign(lean) ? 0.75 : 1.2;
+                    const rx  = height * (0.29 - 0.1 * f) * rng.randFloat(0.8, 1.15) * (1.12 - 0.2 * full);
+                    reach = Math.min(reach, rx * 1.7 + thick(t));
+                    const pad = this.fitPad({ least: Math.max(4, height * 0.1), x: from.x + go * reach, y: from.y + reach * (0.12 - 0.5 * droop + rng.randFloat(-0.08, 0.1)), rx },
+                                            go, trunk, thick);
+                    const roll = rng.randFloat(0.05, 0.16);
+                    if (pad) {
+                        this.drawLimb(from, pad, go, thick(t) * 0.7, roll);
+                        this.drawCloud(pad);
+                    }
+                    dir = -dir;
                 }
-                const top = trunk(1);
-                this.drawPad(top.x, top.y, height * rng.randFloat(0.19, 0.27) * pads);
+                this.drawCloud(crown);
             }
 
-            drawPadBranch(from, side, reach, width) {
-                const { rng, options } = this;
-                // Angle from vertical: 40° on the slider is just above horizontal
-                const theta = Math.PI * 0.27 + options.angleMean * 0.75 + rng.normalvariate(0, 0.12);
-                const rise  = reach * Math.cos(theta);
-                const bow   = reach * rng.randFloat(0.03, 0.16);
-                const point = t => ({
-                    x: from.x + side * reach * Math.sin(theta) * t,
-                    y: from.y + rise * t + bow * Math.sin(Math.PI * t),
-                });
-                this.drawCurve(point, reach, width, 1);
-
-                const end = point(1);
-                this.drawPad(end.x, end.y, reach * rng.randFloat(0.4, 0.56));
-                // Long branches carry a second, smaller pad part-way along
-                const mid = point(0.5), size = reach * rng.randFloat(0.2, 0.27);
-                if (reach > options.startLen * 1.15) this.drawPad(mid.x, mid.y + size * 0.3, size);
+            padDepth(rx) {
+                return Math.max(3, rx * (0.46 + 0.045 * this.options.leafLen));
             }
 
-            // A cloud of foliage `rx` cells either side of (cx, cy), domed above, flat below.
-            drawPad(cx, cy, rx) {
+            // Move and shrink a cloud until it has open space around it, or return null.
+            fitPad(pad, dir, trunk, thick) {
+                const lowest = this.rootY + 7;
+                for (let tries = 0; tries < 14 && pad.rx >= pad.least; tries++) {
+                    pad.ry = this.padDepth(pad.rx);
+                    pad.y  = Math.max(lowest, pad.y);
+                    // Clear of the trunk beside it
+                    const t = Math.max(0, Math.min(1, (pad.y + pad.ry * 0.4 - this.rootY) / (trunk(1).y - this.rootY)));
+                    const gap = pad.rx * 0.8 + thick(t);
+                    if ((pad.x - trunk(t).x) * dir < gap) pad.x = trunk(t).x + dir * gap;
+                    const hit = this.pads.find(o => Math.abs(o.x - pad.x) < (o.rx + pad.rx) * 0.94 + 1
+                                                 && pad.y < o.y + o.ry + 2 && o.y < pad.y + pad.ry + 2);
+                    if (!hit) { this.pads.push(pad); return pad; }
+                    pad.rx *= 0.95;
+                    if (hit.y > pad.y) pad.y -= 1.5; else pad.y += 1.5;
+                    pad.x += dir * 1.5;
+                }
+                return null;
+            }
+
+            // A branch that leaves the trunk, sags a little and runs in under its cloud.
+            drawLimb(from, pad, dir, radius, sag) {
+                const span = Math.abs(pad.x - from.x), under = pad.y + 0.5;
+                const knots = [[from.x, from.y],
+                               [from.x + dir * span * 0.3, from.y + (under - from.y) * 0.4 + span * sag],
+                               [pad.x - dir * pad.rx * 0.5, under - 1],
+                               [pad.x, under + 0.5]];
+                this.drawWood(this.spline(knots), t => 0.5 + (Math.max(0.8, radius) - 0.5) * Math.pow(1 - t, 0.8));
+            }
+
+            // A heap of puffs: a row along the flat base, highest in the middle, and a few on top.
+            drawCloud({ x: cx, y: cy, rx, ry, crown }) {
                 const { rng } = this;
-                rx = Math.max(4, rx);
-                const ry = Math.max(2.5, rx * (0.2 + 0.045 * this.options.leafLen));
-                const lumps = rng.randFloat(1.5, 2.5), shift = rng.randFloat(0, Math.PI);
-
-                // Supporting twigs, visible through gaps and on bare palettes
-                for (let i = -2; i <= 2; i++) {
-                    const tx = cx + i * rx * 0.36, ty = cy + ry * (0.62 - 0.1 * i * i) * rng.randFloat(0.7, 1);
-                    this.drawLine(cx + i * rx * 0.12, cy, tx, ty, 1);
-                    this.drawTip(tx, ty);
+                const puffs = [];
+                const row = Math.max(3, Math.round(rx / 3.6));
+                const peak = rng.randFloat(-0.3, 0.3);
+                for (let i = 0; i < row; i++) {
+                    const u = -1 + 2 * (i + 0.5) / row + rng.randFloat(-0.08, 0.08);
+                    const r = ry * (0.36 + 0.24 * (1 - u * u)) * rng.randFloat(0.8, 1.25);
+                    const wide = Math.max(2.2, Math.min(rx * 0.42, r * 1.35));
+                    puffs.push({ x: cx + u * (rx - wide * 0.8), y: cy + r * 0.45, rx: wide, ry: Math.max(1.8, r) });
                 }
-
-                for (let dx = -Math.ceil(rx); dx <= Math.ceil(rx); dx++) {
-                    const u = dx / rx;
-                    const arc = Math.sqrt(Math.max(0, 1 - u * u));
-                    const top = ry * arc * (0.86 + 0.14 * Math.sin(lumps * Math.PI * u + shift));
-                    const low = -ry * 0.22 * arc;
-                    for (let dy = Math.floor(low); dy <= Math.ceil(top); dy++) {
-                        const v = dy >= 0 ? dy / (ry || 1) : dy / (ry * 0.4);
-                        const edge = Math.min(1, Math.sqrt(u * u + v * v));
-                        // Solid inside, ragged at the rim
-                        const keep = rng.next() < (edge < 0.75 ? 0.97 : edge < 0.93 ? 0.8 : 0.42);
-                        if (keep) this.drawFoliage(cx + dx, cy + dy, edge);
+                const upper = Math.max(2, Math.round(row * 0.6));
+                for (let i = 0; i < upper; i++) {
+                    const u = (-1 + 2 * (i + 0.5) / upper) * 0.6 + peak * 0.4 + rng.randFloat(-0.06, 0.06);
+                    const r = ry * 0.46 * rng.randFloat(0.75, 1.25);
+                    const lift = ry * (0.68 - 0.55 * (u - peak) * (u - peak)) - r * 0.35;
+                    puffs.push({ x: cx + u * rx, y: cy + lift, rx: Math.max(2.2, r * 1.4), ry: Math.max(1.8, r) });
+                }
+                // Twigs feeding each puff, seen on bare palettes
+                for (const p of puffs) {
+                    const fork = { x: cx + (p.x - cx) * 0.4, y: cy + (p.y - cy) * 0.35 };
+                    this.drawLine(cx, cy, fork.x, fork.y, 1);
+                    for (const lean of [-0.45, 0.45]) {
+                        const tx = p.x + p.rx * lean, ty = p.y + p.ry * 0.7;
+                        this.drawLine(fork.x, fork.y, tx, ty, 1);
+                        this.drawTip(tx, ty);
                     }
                 }
+                const rise = crown ? 0.1 : 0.16;   // the underside lifts toward its ends
+                this.drawPuffs(puffs, cx, cy, x => cy + rise * ry * ((x - cx) / rx) ** 2);
             }
         }
 
         // ============================================
         // Windswept (Fukinagashi) Tree
-        // A slanting trunk whose branches climb, level off and stream the same way, as if
-        // shaped by a constant coastal wind. Each branch has its own length and pitch and
-        // forks into fine twigs that carry the foliage; the windward side keeps only a few
-        // bare stubs. The wind direction follows the per-seed mirror flip.
+        // A rooted trunk bent by one steady wind. Every branch turns downwind into a plume of
+        // foliage: rounded and dense where it meets the wind, combed out into strands behind.
+        // All plumes follow the same curve of air. Weathered wood shows on the windward side
+        // and a few leaves blow free. Every seed picks a form (leaning, crouched, flagged or a
+        // pair); the wind direction follows the per-seed mirror flip.
         // Layers sets the number of branches, Branch Angle how hard the tree leans and
         // Leaf Length how far the foliage streams.
         // ============================================
         class WindsweptTree extends StyledTree {
             draw() {
                 const { rng, options } = this;
-                const wind   = this.mirrorFlip;
-                const height = options.startLen * (1.4 + 0.13 * options.layers) * rng.randFloat(0.88, 1.12);
-                const width  = Math.max(3, Math.min(6, Math.round(options.startLen / 3.5)));
-                const lean   = height * (0.15 + 0.42 * options.angleMean) * rng.randFloat(0.8, 1.2);
-                const kink   = height * rng.randFloat(0.03, 0.09), kinks = rng.randFloat(1.9, 3);
-                const curl   = rng.randFloat(1, 1.7);   // how sharply the top bends downwind
-                const trunk  = t => ({
-                    x: this.rootX + wind * (lean * Math.pow(t, curl) - kink * Math.sin(kinks * Math.PI * t)),
-                    y: this.rootY + height * (t - 0.12 * t * t),
-                });
-                const trunkWidth = t => width + (1 - width) * t;
+                const wind   = this.wind = this.mirrorFlip;
+                const height = options.startLen * (1.2 + 0.11 * options.layers) * rng.randFloat(0.9, 1.1);
+                const radius = Math.max(1.5, Math.min(options.startLen * 0.19, this.boxTopWidth * 0.17));
+                const lean   = 0.25 + 0.5 * options.angleMean;
+                const form   = rng.next();
+                // The air's path over the whole tree: how much it lifts, then falls away
+                this.lift = rng.randFloat(0.12, 0.38);
+                this.fall = rng.randFloat(0.12, 0.34);
+                this.plumes = [];
 
                 this.drawBox();
-                this.drawTreeBase(width + 2);
-                this.drawCurve(trunk, Math.hypot(height, lean), width, 1);
+                this.drawRoots(radius, -wind);   // the longer roots brace against the wind
 
-                const count = 3 + Math.round(options.layers * 0.33);
-                const long  = rng.randInt(0, 1);   // whether odd or even branches are the long ones
-                for (let i = 0; i < count; i++) {
-                    const f = i / (count - 1);
-                    const t = Math.min(1, 0.3 + 0.7 * f + (f < 1 ? rng.randFloat(-0.05, 0.05) : 0));
-                    const reach = height * (0.72 - 0.3 * f) * (i % 2 === long ? rng.randFloat(0.9, 1.2) : rng.randFloat(0.45, 0.8));
-                    // Lower branches level off or dip; upper ones keep climbing
-                    const climb = rng.randFloat(0.15, 0.85) + 0.35 * f;
-                    const bend  = climb * rng.randFloat(0.4, 0.9) + 0.25 * (1 - f) * rng.next();
-                    // Some branches start into the wind and are bent back over
-                    const back  = rng.next() < 0.3 && f < 0.9 ? reach * rng.randFloat(0.12, 0.22) : 0;
-                    this.drawSweptBranch(trunk(t), wind, reach, climb, bend, back, Math.max(1, Math.min(3, trunkWidth(t) - 1)));
+                if (form < 0.4) {            // leaning
+                    this.drawTrunk({ height, radius, lean, kink: rng.randFloat(0.05, 0.1) });
+                } else if (form < 0.62) {    // crouched: pressed low and long
+                    this.drawTrunk({ height: height * 0.74, radius: radius * 1.05, lean: lean * 1.75, kink: rng.randFloat(0.08, 0.14) });
+                } else if (form < 0.82) {    // flagged: upright, all branches to one side
+                    this.drawTrunk({ height: height * 1.06, radius, lean: lean * 0.45, kink: rng.randFloat(0.06, 0.1) });
+                } else {                     // a pair, the smaller in the lee of the larger
+                    const apart = wind * Math.min(radius * rng.randFloat(2.3, 2.8), this.boxTopWidth * 0.34), small = rng.randFloat(0.5, 0.62);
+                    this.drawTrunk({ height, radius: radius * 0.92, lean: lean * 0.55, kink: rng.randFloat(0.03, 0.05), first: 0.62 });
+                    this.drawTrunk({ height: height * small, radius: radius * 0.62, lean: lean * 1.8, kink: 0.04, first: 0.6, apart });
                 }
+                this.drawDrift();
+            }
 
-                // Bare stubs on the windward side
+            drawTrunk({ height, radius, lean, kink, first = 0.36, apart = 0 }) {
+                const { rng, options, wind } = this;
+                // Rises into the wind, gives way, recovers, and is finally bent over
+                const shape = [[0, 0], [0.02, 0.2], [rng.randFloat(0.18, 0.34), 0.42], [0.42, 0.66], [0.72, 0.88], [1.08, 1]];
+                const knots = shape.map(([x, y], i) => {
+                    const swing = i === 0 || i === 5 ? 0 : (i % 2 ? -1 : 1) * kink * rng.randFloat(0.5, 1.2);
+                    return [this.rootX + apart + wind * height * (lean * x + swing), this.rootY + height * y];
+                });
+                const trunk = this.spline(knots);
+                const thick = t => 0.8 + (radius - 0.8) * Math.pow(1 - t, 0.8) + radius * 0.5 * Math.exp(-t * height / 2.2);
+                // A strip of bark stripped away up the windward side
+                const from = rng.randFloat(0.08, 0.2), to = rng.randFloat(0.5, 0.75);
+                this.drawWood(trunk, thick, (t, side) =>
+                    t > from && t < to && -side * wind > 0.25 + 0.5 * Math.abs((t - from) / (to - from) - 0.5) ? 0.6 : 0);
+
+                this.drawDeadwood(trunk, thick, height);
+
+                const count = Math.max(1, Math.round((1.6 + options.layers * 0.28) * (first > 0.4 ? 0.55 : 1)));
+                for (let i = 0; i < count; i++) {
+                    const f = i / count;
+                    const t = first + f * (0.95 - first) + rng.randFloat(-0.03, 0.03);
+                    const length = height * (0.8 - 0.28 * f) * rng.randFloat(0.65, 1.25);
+                    this.drawPlumeBranch(trunk(t), length, height, thick(t) * 0.65, rng.randFloat(0.04, 0.14) * (1 - 0.8 * f));
+                }
+                const tip = trunk(1);
+                this.drawPlume({ x: tip.x - wind * height * 0.1, y: tip.y, length: height * rng.randFloat(0.6, 0.75) });
+            }
+
+            // A branch that starts up and into the wind, then is turned back over it.
+            drawPlumeBranch(from, length, height, radius, back) {
+                const { wind, rng } = this;
+                const head = { x: from.x + wind * height * rng.randFloat(0.1, 0.2), y: from.y + height * rng.randFloat(0.05, 0.12), length };
+                const fits = this.fitPlume(head);
+                if (!fits) return;
+                const knots = [[from.x, from.y],
+                               [from.x - wind * height * back * 0.35, from.y + (head.y - from.y) * 0.65],
+                               [head.x, head.y],
+                               [head.x + wind * length * 0.3, this.airAt(head, 0.3)]];
+                this.drawWood(this.spline(knots), t => 0.5 + (Math.max(0.8, radius) - 0.5) * Math.pow(1 - t, 0.8));
+                this.drawPlume(head);
+            }
+
+            // Height of the plume's center line, s = 0 at its head to 1 at its tail.
+            airAt(plume, s) {
+                return plume.y + plume.length * (this.lift * s - this.fall * s * s);
+            }
+
+            plumeDepth(length) {
+                return Math.max(2.2, length * 0.15);
+            }
+
+            // Shift a plume until there is open air between it and the others.
+            fitPlume(plume) {
+                for (let tries = 0; tries < 8; tries++) {
+                    const depth = this.plumeDepth(plume.length);
+                    const hit = this.plumes.find(o => Math.abs(this.airAt(o, 0.3) - this.airAt(plume, 0.3)) < (depth + o.depth) * 1.02 + 1.5);
+                    if (!hit) return true;
+                    plume.y += hit.y > plume.y ? -1.2 : 1.2;
+                    plume.length *= 0.95;
+                }
+                return false;
+            }
+
+            drawPlume(plume) {
+                const { rng, wind, options } = this;
+                const { length } = plume;
+                const depth = plume.depth = this.plumeDepth(length);
+                this.plumes.push(plume);
+                // Puffs shrink and stretch as they run downwind
+                const puffs = [], count = Math.max(4, Math.round(length / 4));
+                for (let i = 0; i < count; i++) {
+                    const s = i / (count - 1);
+                    const size = depth * (s < 0.2 ? 0.72 + 1.4 * s : 1 - 0.95 * Math.pow((s - 0.2) / 0.8, 1.2)) * rng.randFloat(0.85, 1.15);
+                    const ry = Math.max(1.1, size);
+                    puffs.push({ x: plume.x + wind * length * 0.85 * s, y: this.airAt(plume, s * 0.85) + (i % 2 ? 0.35 : -0.25) * ry,
+                                 rx: Math.max(2.5, ry * (1.3 + 1.1 * s)), ry });
+                }
+                // Twigs, seen on bare palettes
+                for (let i = 0; i < count; i++) {
+                    const s = i / (count - 1), p = puffs[i], b = Math.max(0, s - 0.22);
+                    const tx = p.x + wind * p.rx * 0.5, ty = p.y + (i % 2 ? 0.7 : -0.6) * p.ry;
+                    this.drawLine(plume.x + wind * length * 0.85 * b, this.airAt(plume, b * 0.85), tx, ty, 1);
+                    this.drawTip(tx, ty);
+                }
+                // Combed texture: streaks that run along the air's path
+                const along = x => (x - plume.x) * wind / length;
+                const streak = (x, y) => {
+                    const row = Math.round(y - this.airAt(plume, Math.max(0, along(x))));
+                    return 0.78 + 0.42 * cellNoise(Math.floor((x * wind + row * 3) / 6), row + options.seed % 997);
+                };
+                const belly = x => this.airAt(plume, Math.max(0, along(x))) - depth * 0.8;
+                this.drawPuffs(puffs, plume.x, plume.y, belly, streak);
+
+                // Strands trailing off the back
+                const strands = Math.max(3, Math.round(depth * 1.3));
+                for (let i = 0; i < strands; i++) {
+                    const v = strands > 1 ? -1 + 2 * i / (strands - 1) : 0;
+                    const s0 = 0.5 + 0.35 * (1 - Math.abs(v)) + rng.randFloat(-0.05, 0.05);
+                    const run = Math.round((2 + options.leafLen * 1.1) * rng.randFloat(0.7, 1.4) * Math.min(1, length / 25 + 0.2));
+                    for (let j = 0; j < run; j++) {
+                        const x = plume.x + wind * (length * s0 + j), s = along(x);
+                        const y = this.airAt(plume, s) + v * depth * (0.75 - 0.4 * s0) + v * j * 0.05;
+                        const keep = rng.next() < 1 - 0.5 * j / run;
+                        if (keep) this.drawFoliage(Math.round(x), Math.round(y), 0.4 + 0.6 * j / run, 0.95 - 0.3 * j / run + 0.12 * v);
+                    }
+                }
+            }
+
+            // Bare, bleached stubs on the windward side.
+            drawDeadwood(trunk, thick, height) {
+                const { rng, wind } = this;
                 const stubs = rng.randInt(1, 3);
                 for (let i = 0; i < stubs; i++) {
-                    const from = trunk(rng.randFloat(0.3, 0.85)), size = height * rng.randFloat(0.06, 0.13);
-                    const x = from.x - wind * size, y = from.y + size * rng.randFloat(0.3, 1);
-                    this.drawLine(from.x, from.y, x, y, 1);
-                    this.drawTip(x, y);
+                    const t = rng.randFloat(0.3, 0.8), from = trunk(t), size = height * rng.randFloat(0.09, 0.18);
+                    const up = rng.randFloat(0.5, 1.1), hook = rng.randFloat(0.1, 0.4);
+                    const stub = this.spline([[from.x, from.y],
+                                              [from.x - wind * size * 0.65, from.y + size * up * 0.5],
+                                              [from.x - wind * size * (0.95 - hook), from.y + size * up]]);
+                    this.drawWood(stub, s => 0.5 + thick(t) * 0.35 * (1 - s), () => 0.7);
+                    const end = stub(1);
+                    this.drawTip(end.x, end.y);
                 }
             }
 
-            drawSweptBranch(from, wind, reach, climb, bend, back, width) {
-                const { rng } = this;
-                const point = t => ({
-                    x: from.x + wind * (reach * t - back * Math.sin(Math.PI * Math.min(1, t * 1.6))),
-                    y: from.y + reach * (climb * t - bend * t * t) + back * 0.6 * t,
-                });
-                this.drawCurve(point, reach + back, width, 1);
-
-                // Twigs fork off above and below, then bend downwind
-                const count = Math.max(3, Math.round(reach / 4.5));
-                for (let i = 0; i < count; i++) {
-                    const t    = 0.28 + 0.66 * (i / (count - 1)) + rng.randFloat(-0.04, 0.04);
-                    const size = Math.max(4, reach * rng.randFloat(0.2, 0.36) * (1.15 - 0.4 * t));
-                    const rise = i % 2 ? rng.randFloat(-0.6, -0.15) : rng.randFloat(0.45, 1.2);
-                    this.drawTwig(point(t), wind, size, rise);
-                }
-                this.drawTwig(point(1), wind, Math.max(3, reach * 0.14), rng.randFloat(-0.1, 0.3));
-            }
-
-            drawTwig(from, wind, size, rise) {
-                const { rng } = this;
-                const point = t => ({ x: from.x + wind * size * t, y: from.y + size * rise * (t - 0.45 * t * t) });
-                this.drawCurve(point, size, 1, 1);
-                const end = point(1);
-                this.drawTip(end.x, end.y);
-                const streams = Math.max(3, Math.round(size * 0.7));
-                for (let i = 0; i < streams; i++) {
-                    this.drawStream(point(0.25 + 0.75 * i / (streams - 1)), wind, rng.randFloat(0.45, 0.8));
-                }
-            }
-
-            drawStream(from, wind, scale) {
-                const { rng, options } = this;
-                const length = Math.max(2, Math.round((3 + options.leafLen * 1.3) * scale * rng.randFloat(0.6, 1.2)));
-                let x = from.x, y = from.y + rng.randFloat(-0.6, 1.6);
-                let climb = rng.randFloat(0, 0.3);
-                for (let j = 0; j < length; j++) {
-                    const edge = j / length;
-                    // Streams thin out toward their ends
-                    const keep = rng.next() < 1 - 0.55 * edge;
-                    if (keep) this.drawFoliage(Math.round(x), Math.round(y), edge);
-                    x += wind;
-                    y += climb;
-                    climb -= 0.045;
+            // A few leaves torn loose, thinning out downwind.
+            drawDrift() {
+                const { rng, wind } = this;
+                const loose = rng.randInt(5, 11);
+                for (let i = 0; i < loose; i++) {
+                    const plume = rng.choice(this.plumes), s = 1.05 + 0.3 * rng.next() * rng.next();
+                    const x = plume.x + wind * plume.length * s;
+                    this.drawFoliage(Math.round(x), Math.round(this.airAt(plume, s) + rng.randFloat(-1.6, 1.2) * plume.depth), 0.9, 0.9);
                 }
             }
         }
@@ -4034,8 +4280,8 @@
             { id: 3, name: 'Random Fibonacci', cls: RandomOffsetFibTree, score: [0.563, 0.056], bareScore: [0.605, 0.046] },
             { id: 4, name: 'Literati',         cls: ClassicTree, disabled: true, score: [0.571, 0.060], bareScore: [0.642, 0.052] },  // too sparse; draws Classic
             { id: 5, name: 'Cascade',          cls: CascadeTree, score: [0.608, 0.066], bareScore: [0.616, 0.041] },
-            { id: 6, name: 'Cloud Pads',       cls: CloudPadTree, score: [0.677, 0.044], bareScore: [0.631, 0.035] },
-            { id: 7, name: 'Windswept',        cls: WindsweptTree, score: [0.597, 0.052], bareScore: [0.596, 0.046] },
+            { id: 6, name: 'Cloud Pads',       cls: CloudPadTree, score: [0.657, 0.046], bareScore: [0.625, 0.040] },
+            { id: 7, name: 'Windswept',        cls: WindsweptTree, score: [0.597, 0.048], bareScore: [0.600, 0.036] },
         ];
 
         function treeTypeFor(id) {

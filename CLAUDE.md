@@ -55,7 +55,7 @@ There are no versioned files (e.g. `ledbonsai-v1_22.html`). Git history is the v
 - Tree types are registered in `TREE_REGISTRY` — adding a new type only requires a new subclass and one entry there. The picker, randomize rotation and pin labels derive from it. `id` is the `type` URL parameter: never renumber or reuse one.
 - Each subclass can optionally override `rootYOffset()` to request extra vertical canvas space (used by Cascade).
 - Current types: Classic, Fibonacci, Offset Fibonacci, Random Fibonacci, Literati (disabled), Cascade, Cloud Pads, Windswept.
-- `StyledTree` is the base for types composed as a whole silhouette (Cascade, Cloud Pads, Windswept). Its foliage helpers use the same RNG calls for every palette and fruit setting; prefer it for new styles.
+- `StyledTree` is the base for types composed as a whole silhouette (Cascade, Cloud Pads, Windswept). Its foliage helpers use the same RNG calls for every palette and fruit setting; prefer it for new styles. `drawWood()` gives solid tapered limbs, `drawRoots()` the base, and `drawPuffs()` rounded foliage with its own light and shadow.
 - `thickenBranch()` adds wood around the trunk and first limbs of the branching types. It has its own random stream and only fills empty cells (`Grid.setFiller()`), so a seed's branches and foliage are the same with or without it. Keep it that way.
 - Each registry entry's `score` is its typical `scoreGrid()` mean and standard deviation; `bareScore` is the same for leafless palettes. Re-measure both if the type's drawing code or the scoring changes, or discovery will over- or under-pick that type.
 
@@ -64,6 +64,7 @@ There are no versioned files (e.g. `ledbonsai-v1_22.html`). Git history is the v
 - Each palette defines bark colors, leaf colors, fruit/blossom colors, and optionally a `bare` flag (no foliage).
 - `ramp` (optional) gives bottom-to-top color stops for leaf shading; otherwise leaf colors are used darkest to lightest.
 - Leaf shading (`buildLeafShader`) recolors foliage by position after a silent first pass. It must never consume seeded RNG calls, so tree shape is identical in every mode.
+- `drawPuffs()` records each cloud in `grid.masses`; clustered and lit shading use those when present, and otherwise group foliage with `findFoliageMasses()`.
 - Wood shading (`buildWoodShader`) lights the trunk and branches the same way, in every mode. `shadeGrid()` attaches both shaders from one silent first pass; use it wherever a tree is drawn for display.
 - The Monochrome palette is a special case with a color picker and presets.
 

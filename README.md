@@ -1,5 +1,5 @@
 # LEDBonsai — Documentation
-**Version 1.53**
+**Version 1.54**
 
 LEDBonsai is a single-file, self-contained HTML application that generates procedural bonsai trees rendered as glowing LED dot-matrix displays. Trees are deterministic — any tree can be exactly reproduced from its seed and settings. No server, no dependencies, no installation required.
 
@@ -100,8 +100,8 @@ Eight tree types are implemented. Seven are currently selectable; **Literati is 
 | **Random Fibonacci** | Fibonacci branching with fully randomized growth-point positions along each branch rather than strictly at the tips. Produces the most naturalistic and unpredictable results. |
 | **Literati** *(disabled)* | Inspired by the formal Japanese *bunjin* (literati) bonsai style. A thin trunk meanders dramatically with each layer. Branching is suppressed in the lower half of the tree and sparse near the apex, concentrating foliage into a few expressive clusters at the top. Looks painterly and minimal compared to the denser types. |
 | **Cascade** | Inspired by the *kengai* (cascade) bonsai style. The trunk rises from a pot set high in the composition, arcs over the rim and falls well below it, with clumps of trailing foliage stepping down both sides. Most seeds also carry a small crown above the pot to balance the fall. The side it falls on varies per seed. **Layers** sets the length and number of branches, **Branch Angle** how steeply it falls, and **Leaf Length** how deep and trailing the foliage is. |
-| **Cloud Pads** | The classic bonsai silhouette: a thick, curving trunk whose branches carry flat-bottomed clouds of foliage with open space between them. Each seed is upright, leaning or twin-trunked, and anywhere from sparse to full. **Layers** sets the number of branches, **Branch Angle** how far they droop, and **Leaf Length** how deep the pads are. |
-| **Windswept** | The *fukinagashi* style: a slanting trunk with every branch streaming the same way, as if shaped by a constant coastal wind. Branches vary in length and pitch and fork into fine twigs, with a few bare stubs on the windward side. The wind direction varies per seed. **Layers** sets the number of branches, **Branch Angle** how hard the tree leans, and **Leaf Length** how far the foliage streams. |
+| **Cloud Pads** | In the manner of a clipped garden pine: a tapering trunk with gripping roots and a few well-separated clouds of foliage, each a heap of rounded puffs on a flat base. Each seed is curved, leaning, a deeply bent "dragon" or twin-trunked, and anywhere from sparse to full. **Layers** sets the number of branches, **Branch Angle** how far they droop, and **Leaf Length** how deep the clouds are. |
+| **Windswept** | The *fukinagashi* style: a rooted trunk bent by one steady wind. Every branch turns downwind into a plume of foliage, dense where it meets the wind and combed into strands behind, with bleached deadwood on the windward side and a few leaves blowing free. Each seed is leaning, crouched low, upright with flagged branches, or a pair of trunks; the wind direction varies too. **Layers** sets the number of branches, **Branch Angle** how hard the tree leans, and **Leaf Length** how far the foliage streams. |
 
 All currently-enabled types are included in the **🎰 Randomize All** rotation.
 
@@ -358,6 +358,7 @@ chromium --kiosk "http://your-host/ledbonsai.html?lite=1"
 
 | Version | Changes |
 |---|---|
+| **1.54** | Redrew Cloud Pads and Windswept: tapered trunks with roots, rounded clouds and wind-combed plumes with their own light and shadow, bleached deadwood and drifting leaves. Clustered and Lit shading now follow each cloud. Breaking for these two types only: their existing links and pins show a different tree. The Tree of the Day may also change |
 | **1.53** | New favicon: a green cloud-pad bonsai in a blue pot, easier to recognize in a browser tab |
 | **1.52** | Redrew Offset Fibonacci with a clear main line, side limbs on both sides and foliage that stays above the pot. Breaking for Offset Fibonacci only: existing Offset Fibonacci links and pins show a different tree. The Tree of the Day may also change |
 | **1.51** | Gave the bowl pot a wide, flat base so it looks like it could stand |
